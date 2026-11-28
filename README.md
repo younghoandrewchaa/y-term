@@ -61,10 +61,9 @@ npm run test:updates
 npm run test:restore
 npm run package
 npm run test:packaged
-npm run make
 ```
 
-The smoke test launches real Electron and real PTYs using a temporary settings directory. It executes shell commands, resizes the window, switches and closes independent tabs, and checks URL restrictions. `test:packaged` runs the same checks against `out/Y-Term-darwin-arm64/Y-Term.app/Contents/MacOS/Y-Term`. Packaging unpacks node-pty so its native binding and spawn helper remain accessible. `npm run make` creates a ZIP and a DMG in `out/make`.
+The smoke test launches real Electron and real PTYs using a temporary settings directory. It executes shell commands, resizes the window, switches and closes independent tabs, and checks URL restrictions. `test:packaged` runs the same checks against `out/Y-Term-darwin-arm64/Y-Term.app/Contents/MacOS/Y-Term`. Packaging unpacks node-pty so its native binding and spawn helper remain accessible.
 
 The smoke suite also checks sidebar scrolling, both themes, search, long titles, minimum window size, and the empty state. Set `Y_TERM_SCREENSHOTS=/private/tmp/y-term-screenshots` when running `npm run test:e2e` to capture the visual checks.
 
@@ -80,7 +79,7 @@ Automated checks supplement these manual packaged-app checks:
 
 Verified in this workspace: typecheck, build, 21 unit tests, two real-PTY integration tests (zsh/bash, Unicode, resize, sustained output), Apple Silicon packaging/ZIP creation, and native PTY loading from the packaged ASAR. The user also reports `npm run test:packaged` passes from their normal terminal, covering displayed output, PTY resizing, tab switching, foreground process cleanup, and URL rejection. Manual acceptance remains pending. Launching GUI Electron from the agent sandbox aborts during macOS Launch Services registration before app code runs; run GUI smoke tests from a normal local terminal. See the [execution ledger](docs/superpowers/plans/implementation-progress.md) for exact results.
 
-For offline packaging with an already downloaded Electron archive, set `ELECTRON_ZIP_DIR` to the directory containing `electron-v42.3.0-darwin-arm64.zip` before running `npm run package` or `npm run make`.
+For offline packaging with an already downloaded Electron archive, set `ELECTRON_MAC_RELEASE_ZIP_DIR` to the directory containing the matching `electron-v<version>-darwin-arm64.zip` before running `npm run package`.
 
 ## Public release
 
@@ -90,13 +89,13 @@ From a clean, committed checkout on macOS, authenticate the GitHub CLI with `gh 
 npm run release -- "Release notes"
 ```
 
-The script runs unit tests and typechecking, builds the Apple Silicon ZIP and DMG with signing and notarization enabled, tags the current commit as `v<package.json version>`, and pushes the tag to `origin`. The app is notarized and stapled before packaging. The DMG is then signed, submitted to Apple, and stapled; notarization and Gatekeeper checks must pass before either file is uploaded. It uploads both files through a draft GitHub release and then publishes it as the latest release. An existing draft can be retried; a public release is never overwritten. Bump the package version before creating another release. Without the notes argument, the script prompts in an interactive terminal. The DMG is created at `out/make/Y-Term-darwin-arm64-<version>.dmg`.
+Releases use [electron-mac-release](https://www.npmjs.com/package/electron-mac-release), configured by the `macRelease` block in `package.json`. It rebuilds node-pty for Electron, runs the unit tests, typechecking and build, then packages, signs, notarizes and staples the Apple Silicon app and checks it with `codesign`, `stapler` and `spctl`. It zips the app to `out/make/Y-Term-darwin-arm64-<version>.zip`, tags the current commit as `v<package.json version>`, pushes the tag to `origin`, uploads the files through a draft GitHub release and then publishes it as the latest release. An existing draft can be retried; a public release is never overwritten. Bump the package version before creating another release. Without the notes argument, it prompts in an interactive terminal.
 
-Releases require an installed Developer ID Application certificate; `APPLE_SIGN_IDENTITY` can select a specific identity. Notarization defaults to the saved `m-note` Keychain profile used by the reference project. Set `APPLE_KEYCHAIN_PROFILE` to use another profile, or provide `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` (also accepts `APPLE_ID_PASSWORD`), and `APPLE_TEAM_ID`. Do not commit credentials.
+Releases require an installed Developer ID Application certificate; `APPLE_SIGN_IDENTITY` can select a specific identity. Notarization uses the saved `m-note` Keychain profile. Set `APPLE_KEYCHAIN_PROFILE` to use another profile, or provide `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` (also accepts `APPLE_ID_PASSWORD`), and `APPLE_TEAM_ID`. Do not commit credentials. Over SSH, unlock the login keychain first (`security unlock-keychain`) so `codesign` can use the certificate.
 
-Run `npm run make:release` to build and notarize both artifacts without publishing to GitHub. Plain `npm run make` remains available for local packaging and is unsigned unless `APPLE_SIGN_IDENTITY` is provided. Gatekeeper assessment of the downloaded release and clean-machine validation remain manual checks. Intel builds are outside the current target.
+Run `npx electron-mac-release package --sign` to build a signed, notarized app without publishing it. Plain `npm run package` builds an unsigned app. Gatekeeper assessment of the downloaded release and clean-machine validation remain manual checks. Intel builds are outside the current target.
 
-The release script also generates and uploads `update-darwin-arm64.json`, a static Squirrel.Mac manifest pointing to that release's signed ZIP. Releases without this manifest are skipped by the update checker. Install the first release containing the updater manually; subsequent releases made with `npm run release` support in-app updates. Before shipping, validate a real update between two signed releases installed in a writable Applications folder, including signature rejection, offline retry, terminal cleanup and relaunch. Unit and GUI tests simulate the native updater and do not replace this signed-app check.
+The release also generates and uploads `update-darwin-arm64.json`, a static Squirrel.Mac manifest pointing to that release's signed ZIP. Releases without this manifest are skipped by the update checker. Install the first release containing the updater manually; subsequent releases made with `npm run release` support in-app updates. Before shipping, validate a real update between two signed releases installed in a writable Applications folder, including signature rejection, offline retry, terminal cleanup and relaunch. Unit and GUI tests simulate the native updater and do not replace this signed-app check.
 
 Split panes, saved live processes, plugins, and dedicated SSH management are outside this first version. Use the installed `ssh` command inside a shell.
 

@@ -14,11 +14,9 @@
   "scripts": {
     "build:icon": "node scripts/build-icon.mjs",
     "build": "node scripts/build.mjs",
-    "start": "unset _VOLTA_TOOL_RECURSION && npm run build && electron-forge start",
-    "package": "npm run build && electron-forge package --platform=darwin --arch=arm64",
-    "make": "npm run build && electron-forge make --platform=darwin --arch=arm64",
-    "release": "bash scripts/release.sh",
-    "make:release": "Y_TERM_RELEASE=1 npm run make && bash scripts/notarize-dmg.sh",
+    "start": "unset _VOLTA_TOOL_RECURSION && npm run build && electron .",
+    "package": "npm run build && electron-mac-release package",
+    "release": "electron-mac-release release",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "test:ci": "node --experimental-strip-types --test tests/session-manager.test.ts tests/terminal-session.test.ts tests/preferences.test.ts tests/security.test.ts tests/tab-order.test.ts tests/shell-integration.test.ts tests/terminal-shell-integration.test.ts tests/attention.test.ts tests/agent-status.test.ts tests/updates.test.ts",
@@ -38,20 +36,39 @@
     "@xterm/xterm": "5.5.0",
     "node-pty": "1.1.0"
   },
-  "overrides": {
-    "extract-zip": {
-      "yauzl": "3.4.0"
-    }
-  },
   "devDependencies": {
-    "@electron-forge/cli": "7.11.2",
-    "@electron-forge/maker-dmg": "7.11.2",
-    "@electron-forge/maker-zip": "7.11.2",
     "@electron/rebuild": "4.2.1",
     "@types/node": "24.12.4",
     "electron": "45.3.2",
+    "electron-mac-release": "1.0.2",
     "esbuild": "0.28.2",
     "playwright": "1.65.1",
     "typescript": "6.0.3"
+  },
+  "macRelease": {
+    "include": [
+      "dist",
+      "assets",
+      "node_modules"
+    ],
+    "preRelease": [
+      "npm run rebuild",
+      "npm test",
+      "npm run typecheck",
+      "npm run build"
+    ],
+    "keychainProfile": "m-note",
+    "packager": {
+      "executableName": "Y-Term",
+      "appBundleId": "dev.youngho.y-term",
+      "appCategoryType": "public.app-category.developer-tools",
+      "icon": "assets/icon.icns",
+      "extraResource": [
+        "src/shell-integration"
+      ],
+      "asar": {
+        "unpack": "**/node-pty/**"
+      }
+    }
   }
 }
