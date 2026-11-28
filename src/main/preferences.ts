@@ -5,7 +5,7 @@ import type { Preferences, WindowBounds } from '../shared/terminal-protocol.ts';
 
 export function defaultPreferences(): Preferences {
   return {
-    fontFamily: 'Menlo, Monaco, monospace', fontSize: 14, theme: 'dark', scrollback: 10000,
+    fontFamily: '"JetBrains Mono", Menlo, Monaco, monospace', fontSize: 14, theme: 'dark', scrollback: 10000,
     shell: process.env.SHELL && isAbsolute(process.env.SHELL) ? process.env.SHELL : '/bin/zsh', shellIntegration: true, cwd: homedir(),
   };
 }
@@ -41,7 +41,12 @@ export class PreferencesStore {
   private value: Preferences;
   constructor(directory: string) {
     this.directory = directory;
-    try { this.value = validatePreferences(JSON.parse(readFileSync(join(directory, 'preferences.json'), 'utf8'))); }
+    try {
+      this.value = validatePreferences(JSON.parse(readFileSync(join(directory, 'preferences.json'), 'utf8')));
+      if (this.value.fontFamily === 'Menlo, Monaco, monospace') {
+        this.value.fontFamily = defaultPreferences().fontFamily;
+      }
+    }
     catch { this.value = defaultPreferences(); }
   }
   get(): Preferences { return structuredClone(this.value); }

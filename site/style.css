@@ -15,7 +15,7 @@
   --agent: #c39bff;
   --attention: #e8c47f;
   --danger: #f28b91;
-  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
 }
 @media (prefers-color-scheme: light) {
   :root {

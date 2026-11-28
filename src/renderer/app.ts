@@ -536,5 +536,9 @@ void window.terminal.getPreferences().then(value => {
   });
   applyPreferences();
   // A missing font must not block the terminal, so fall through on failure.
-  return document.fonts.load(`16px ${HANGUL_FONT}`, '한').catch(() => []).then(restoreTabs);
+  return Promise.allSettled([
+    document.fonts.load(`16px ${HANGUL_FONT}`, '한'),
+    document.fonts.load('16px "JetBrains Mono"'),
+    document.fonts.load('bold 16px "JetBrains Mono"'),
+  ]).then(restoreTabs);
 }).catch(report);

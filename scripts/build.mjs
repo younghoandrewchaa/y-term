@@ -18,5 +18,6 @@ await build({
   platform: 'browser', format: 'iife', bundle: true, target: 'chrome140',
   sourcemap: true,
 });
+await cp('site/fonts', 'dist/renderer/fonts', { recursive: true });
 await cp('src/renderer/index.html', 'dist/renderer/index.html');
 console.log('Built main, sandboxed preload, and renderer.');
