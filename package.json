@@ -16,6 +16,7 @@
     "build": "node scripts/build.mjs",
     "start": "unset _VOLTA_TOOL_RECURSION && npm run build && electron .",
     "package": "npm run build && electron-mac-release package",
+    "prerelease": "if [ -n \"$SSH_CONNECTION\" ]; then security unlock-keychain \"$HOME/Library/Keychains/login.keychain-db\"; fi",
     "release": "electron-mac-release release",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
