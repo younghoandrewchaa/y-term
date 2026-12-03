@@ -36,9 +36,9 @@ function relativeLink(value: string): string | undefined {
   return path;
 }
 
-export async function openFileLink(value: unknown, cwd: string | undefined, home: string,
-  open: (path: string) => Promise<string>, diff?: (path: string) => Promise<boolean>,
-  locate?: (path: string) => Promise<string | undefined>): Promise<void> {
+/** The existing file a link names, searching the repository for relative links missing from `cwd`. */
+export async function findFileLink(value: unknown, cwd: string | undefined, home: string,
+  locate?: (path: string) => Promise<string | undefined>): Promise<string> {
   let path = resolveFileLink(value, cwd, home);
   try { await stat(path); } catch (error) {
     // Agents often print paths relative to the module they discuss rather than the shell's directory.
@@ -48,8 +48,11 @@ export async function openFileLink(value: unknown, cwd: string | undefined, home
     path = found;
     await stat(path);
   }
-  // A line reference points at a location to read, not at changes to review.
-  if (diff && !LINE_REFERENCE.test(value as string) && await diff(path)) return;
-  const error = await open(path);
+  return path;
+}
+
+export async function openFileLink(value: unknown, cwd: string | undefined, home: string,
+  open: (path: string) => Promise<string>, locate?: (path: string) => Promise<string | undefined>): Promise<void> {
+  const error = await open(await findFileLink(value, cwd, home, locate));
   if (error) throw new Error(error);
 }

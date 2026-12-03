@@ -12,6 +12,7 @@ import { attachTerminalImagePaste } from './image-paste.ts';
 import { createFileLinkProvider } from './file-links.ts';
 import { CommandTracker } from './shell-integration.ts';
 import { decorateBranches } from './branch-actions.ts';
+import { decorateStatus } from './status-actions.ts';
 import { parseAgentStatus } from '../shared/agent-status.ts';
 import type { AgentReport } from '../shared/agent-status.ts';
 
@@ -43,7 +44,7 @@ export class TerminalView {
     this.host = host;
     const activateFile = (event: MouseEvent, path: string) => {
       if ((event.metaKey || event.ctrlKey) && this.session.id) {
-        void window.terminal.openFile(this.session.id, path, event.altKey).catch(error => status(String(error)));
+        void window.terminal.openFile(this.session.id, path).catch(error => status(String(error)));
       }
     };
     const activateLink = (event: MouseEvent, uri: string) => {
@@ -51,14 +52,16 @@ export class TerminalView {
       else if (event.metaKey || event.ctrlKey) void window.terminal.openLink(uri).catch(error => status(String(error)));
     };
     this.terminal = new Terminal({
-      // Decorations (branch delete buttons) are still a proposed API in xterm 5.
+      // Decorations (branch and diff buttons) are still a proposed API in xterm 5.
       cursorBlink: true, allowProposedApi: true,
       linkHandler: { activate: activateLink, allowNonHttpProtocols: true },
     });
     this.commands = new CommandTracker(this.terminal);
     this.commands.finished = block => {
       const id = this.session.id;
-      if (id) void decorateBranches(this.terminal, block, () => window.terminal.listBranches(id), (root, name) => window.terminal.deleteBranch(root, name), status);
+      if (!id) return;
+      void decorateBranches(this.terminal, block, () => window.terminal.listBranches(id), (root, name) => window.terminal.deleteBranch(root, name), status);
+      decorateStatus(this.terminal, block, path => window.terminal.diffFile(id, path), status);
     };
     this.apply(preferences);
     this.terminal.loadAddon(this.fitAddon);

@@ -8,7 +8,7 @@ import { isSafeExternalUrl, isTrustedFrame } from './security.ts';
 import type { UpdateManager } from './updates.ts';
 import { homedir } from 'node:os';
 import { isAbsolute } from 'node:path';
-import { openFileLink } from './file-links.ts';
+import { findFileLink, openFileLink } from './file-links.ts';
 import type { GitService } from './git.ts';
 import type { VsCodeDiff } from './vscode-diff.ts';
 import type { RestoredTabs } from '../shared/terminal-protocol.ts';
@@ -52,21 +52,24 @@ export function registerTerminalIpc(manager: SessionManager, preferences: Prefer
     if (!isSafeExternalUrl(value)) throw new Error('Only HTTP and HTTPS links can be opened.');
     await shell.openExternal(value);
   });
-  ipcMain.handle('terminal:open-file', async (event, id, value, plain) => {
+  const locator = (ownerId: number, cwd: string | undefined) => async (path: string) => {
+    try { return cwd ? await git.locate(ownerId, cwd, path) : undefined; }
+    catch (error) { console.error('Could not search for file:', error); return undefined; }
+  };
+  ipcMain.handle('terminal:open-file', async (event, id, value) => {
     const ownerId = owner(event);
     const cwd = manager.directory(ownerId, id);
-    // Any Git or VS Code failure falls back to opening the file itself.
-    const diff = async (path: string) => {
-      try {
-        const baseline = await git.baseline(ownerId, path);
-        return !!baseline && await vscode.open(path, baseline.label, baseline.content);
-      } catch (error) { console.error('Could not open diff:', error); return false; }
-    };
-    const locate = async (path: string) => {
-      try { return cwd ? await git.locate(ownerId, cwd, path) : undefined; }
-      catch (error) { console.error('Could not search for file:', error); return undefined; }
-    };
-    await openFileLink(value, cwd, homedir(), path => shell.openPath(path), plain === true ? undefined : diff, locate);
+    await openFileLink(value, cwd, homedir(), path => shell.openPath(path), locator(ownerId, cwd));
+  });
+  ipcMain.handle('terminal:diff-file', async (event, id, value) => {
+    const ownerId = owner(event);
+    const cwd = manager.directory(ownerId, id);
+    const path = await findFileLink(value, cwd, homedir(), locator(ownerId, cwd));
+    const baseline = await git.baseline(ownerId, path);
+    if (!baseline) throw new Error('This file has no changes to compare.');
+    if (!await vscode.open(path, baseline.label, baseline.content)) {
+      throw new Error('VS Code’s code command was not found. Install it from VS Code’s Command Palette.');
+    }
   });
   ipcMain.handle('terminal:branches', async (event, id) => {
     const ownerId = owner(event);

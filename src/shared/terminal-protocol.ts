@@ -61,8 +61,10 @@ export interface TerminalAPI {
   getPreferences(): Promise<Preferences>;
   savePreferences(value: Preferences): Promise<Preferences>;
   openLink(url: string): Promise<void>;
-  /** Opens a VS Code diff for files with Git changes unless `plain` is set. */
-  openFile(id: string, path: string, plain?: boolean): Promise<void>;
+  /** Opens a file in its default app. */
+  openFile(id: string, path: string): Promise<void>;
+  /** Opens a VS Code diff of a file with Git changes against its staged or committed version. */
+  diffFile(id: string, path: string): Promise<void>;
   /** Local branches of the repository that contains the tab's current directory. */
   listBranches(id: string): Promise<BranchList | undefined>;
   copyBranch(name: string): Promise<void>;

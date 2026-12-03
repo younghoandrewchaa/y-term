@@ -1,9 +1,18 @@
-import type { IMarker, Terminal } from '@xterm/xterm';
+import type { IBufferLine, IMarker, Terminal } from '@xterm/xterm';
 import { isBranchListCommand, parseBranchLine } from '../shared/branch-list.ts';
 import type { BranchList } from '../shared/terminal-protocol.ts';
 import type { CommandBlock } from './shell-integration.ts';
 
 export interface BranchLine { line: number; name: string; end: number }
+
+/** The cell after the last printed character of a buffer line. */
+export function textEnd(line: IBufferLine, cols: number): number {
+  for (let x = cols - 1; x >= 0; x--) {
+    const cell = line.getCell(x);
+    if (cell?.getChars()) return x + cell.getWidth();
+  }
+  return 0;
+}
 
 const MAX_BRANCHES = 500;
 const COPY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M5.5 5.5h8v8h-8zM10.5 3V2.5h-8v8H3"/></svg>';
@@ -20,12 +29,7 @@ export function branchLines(terminal: Pick<Terminal, 'buffer' | 'cols'>, block: 
     if (!line || line.isWrapped || buffer.getLine(y + 1)?.isWrapped) continue;
     const name = parseBranchLine(line.translateToString(true));
     if (!name) continue;
-    let end = 0;
-    for (let x = terminal.cols - 1; x >= 0 && !end; x--) {
-      const cell = line.getCell(x);
-      if (cell?.getChars()) end = x + cell.getWidth();
-    }
-    lines.push({ line: y, name, end });
+    lines.push({ line: y, name, end: textEnd(line, terminal.cols) });
   }
   return lines;
 }

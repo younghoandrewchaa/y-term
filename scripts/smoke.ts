@@ -15,6 +15,7 @@ import { verifyAttention } from './attention-smoke.ts';
 import { verifyAgentStatus } from './agent-status-smoke.ts';
 import { verifyInbox } from './inbox-smoke.ts';
 import { verifyBranchDelete } from './branch-smoke.ts';
+import { verifyStatusDiff } from './status-smoke.ts';
 import { closeSmokeApplication } from './smoke-cleanup.ts';
 
 const directory = await mkdtemp(join(tmpdir(), 'y-term-smoke-'));
@@ -130,6 +131,7 @@ try {
   });
   assert.equal(rejected, true);
   await verifyBranchDelete(application, page);
+  await verifyStatusDiff(application, page);
   await verifySessionDirectories(page);
   await verifyTabShortcuts(application, page);
   await verifyTabDrag(application, page);
