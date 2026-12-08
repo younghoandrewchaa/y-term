@@ -41,7 +41,7 @@
     "@electron/rebuild": "4.2.1",
     "@types/node": "26.6.10",
     "electron": "45.3.2",
-    "electron-mac-release": "1.0.2",
+    "electron-mac-release": "1.0.3",
     "esbuild": "0.28.2",
     "playwright": "1.65.1",
     "typescript": "7.0.2"
