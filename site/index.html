@@ -40,7 +40,7 @@
           <div class="win-tab agent"><svg viewBox="0 0 24 24"><path d="M12 2L22 12 12 22 2 12Z"/></svg>API <small><i class="blocked"></i>2</small></div>
           <div class="win-tab"><svg viewBox="0 0 24 24"><path d="M3 5h7l2 3h9v12H3z"/></svg>Website <small><i class="done">✓</i>4</small></div>
           <div class="win-tab"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New Space <small>⇧⌘N</small></div>
-          <div class="win-version">Y-Term 0.2.0</div>
+          <div class="win-version">Y-Term 0.3.0</div>
         </aside>
         <div class="win-main">
           <div class="win-tabs"><span class="active"><svg viewBox="0 0 24 24"><path d="m5 7 5 5-5 5M13 17h6"/></svg>zsh <b>×</b></span><span><svg viewBox="0 0 24 24"><path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7Z"/><path d="M19 16v4M17 18h4"/></svg>Claude Code <i class="busy"></i></span><span><svg viewBox="0 0 24 24"><path d="m5 7 5 5-5 5M13 17h6"/></svg>deploy@build</span>＋</div>
@@ -151,7 +151,7 @@
         <li>Launch Y-Term. Later versions update from inside the app.</li>
       </ol>
       <p class="muted">Requires macOS on Apple Silicon. Intel Macs aren't supported yet.</p>
-      <p class="muted">Y-Term sends anonymous usage counts to <a href="https://aptabase.com">Aptabase</a> when it opens and once a day while open. They include the app version, macOS version and language, and never commands, output, paths or an ID that follows you. Turn them off in Settings (<kbd>⌘,</kbd>).</p>
+      <p class="muted">Y-Term sends anonymous usage counts to <a href="https://aptabase.com">Aptabase</a> when it opens and once a day while open. Each event includes a timestamp, a temporary session ID, locale, OS name and version, app version, Chromium and SDK names and versions, and a debug flag. No commands, output, paths or persistent IDs. Turn counts off for all windows in Settings (<kbd>⌘,</kbd>) and click Save.</p>
       <h3>Build from source</h3>
 <pre class="code">git clone https://github.com/younghoandrewchaa/y-term.git
 cd y-term

@@ -1,6 +1,6 @@
 /**
  * Anonymous usage counts through Aptabase (https://aptabase.com), sent from the main process only.
- * Events carry no identifiers, terminal content, paths or hostnames: only the event name and the
+ * Events carry no persistent identifiers, terminal content, paths or hostnames: only the event name and the
  * system properties below. Aptabase counts users without a persistent ID.
  */
 export const aptabaseAppKey = 'A-EU-5606169571';

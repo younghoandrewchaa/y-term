@@ -54,7 +54,7 @@ const api: TerminalAPI = {
   setLayout: layout => ipcRenderer.send('session:layout', layout),
   canResume: cwd => ipcRenderer.invoke('session:can-resume', cwd),
   onStartupChange: listener => {
-    const receive = (_event: IpcRendererEvent, restore: boolean, resume: boolean) => listener(restore, resume);
+    const receive = (_event: IpcRendererEvent, restore: boolean, resume: boolean, usageStatistics: boolean) => listener(restore, resume, usageStatistics);
     ipcRenderer.on('preferences:startup', receive);
     return () => { ipcRenderer.removeListener('preferences:startup', receive); };
   },
