@@ -55,3 +55,16 @@ test('enables shell integration by default and requires a boolean', () => {
   assert.equal(validatePreferences({ shellIntegration: false }).shellIntegration, false);
   assert.throws(() => validatePreferences({ shellIntegration: 'yes' }), /shell integration/i);
 });
+
+test('sends usage statistics by default and keeps the choice to turn them off', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'y-term-usage-'));
+  try {
+    assert.equal(defaultPreferences().usageStatistics, true);
+    writeFileSync(join(directory, 'preferences.json'), JSON.stringify({ fontSize: 15 }));
+    const store = new PreferencesStore(directory);
+    assert.equal(store.get().usageStatistics, true);
+    store.save({ ...store.get(), usageStatistics: false });
+    assert.equal(new PreferencesStore(directory).get().usageStatistics, false);
+    assert.throws(() => store.save({ ...store.get(), usageStatistics: 'no' }), /usage/i);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});

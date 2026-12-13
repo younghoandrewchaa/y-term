@@ -711,7 +711,7 @@ settings.addEventListener('close', () => { active?.view.focus(); if (active) cle
 settingsForm.onsubmit = event => {
   event.preventDefault();
   const values = new FormData(settingsForm);
-  const value = { ...preferences, ...Object.fromEntries(values), fontSize: Number(values.get('fontSize')), scrollback: Number(values.get('scrollback')), restoreSpaces: values.has('restoreSpaces'), resumeAgents: values.has('resumeAgents'), shellIntegration: values.has('shellIntegration') } as Preferences;
+  const value = { ...preferences, ...Object.fromEntries(values), fontSize: Number(values.get('fontSize')), scrollback: Number(values.get('scrollback')), restoreSpaces: values.has('restoreSpaces'), resumeAgents: values.has('resumeAgents'), usageStatistics: values.has('usageStatistics'), shellIntegration: values.has('shellIntegration') } as Preferences;
   void window.terminal.savePreferences(value).then(saved => {
     preferences = saved; applyPreferences(); settings.close(); report('Settings saved. New tabs use the configured shell, directory and shell integration setting.');
   }).catch(error => { element('settings-error').textContent = String(error); });

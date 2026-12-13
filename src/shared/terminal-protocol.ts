@@ -35,6 +35,8 @@ export interface Preferences {
   shellIntegration: boolean;
   restoreSpaces?: boolean;
   resumeAgents?: boolean;
+  /** Anonymous launch and daily counts sent to Aptabase. */
+  usageStatistics?: boolean;
   cwd: string;
   sidebarWidth?: number;
   bounds?: WindowBounds;

@@ -11,6 +11,7 @@ import { buildShellLaunch, sessionProcessesAsync, shellCurrentDirectory, shellCu
 import { registerTerminalIpc } from './terminal-ipc.ts';
 import type { MenuAction, RestoredTab } from '../shared/terminal-protocol.ts';
 import { UpdateManager, fetchLatestRelease } from './updates.ts';
+import { Analytics } from './analytics.ts';
 import { GitService } from './git.ts';
 import { VsCodeDiff } from './vscode-diff.ts';
 import { agentSessionOf, processSnapshot } from './agent-sessions.ts';
@@ -246,6 +247,15 @@ void app.whenReady().then(() => {
   });
   registerTerminalIpc(manager, preferences, documentUrl, updates, attention, notifyAttention, git, vscode, restores, layoutChanged, () => persist());
   void updates.check();
+  new Analytics({
+    system: {
+      locale: app.getLocale(), osName: 'macOS', osVersion: process.getSystemVersion(), appVersion: app.getVersion(),
+      engineName: 'Chromium', engineVersion: process.versions.chrome, isDebug: false, sdkVersion: `y-term@${app.getVersion()}`,
+    },
+    // Development builds and automated tests never count as usage.
+    enabled: () => app.isPackaged && !process.env.Y_TERM_TEST_DATA && preferences.get().usageStatistics !== false,
+    send: (url, init) => net.fetch(url, init),
+  }).start();
   // Schedule after completion so slow lookups never accumulate overlapping polls.
   const refreshDirectories = async () => {
     await Promise.all([manager.refreshDirectories(shellCurrentDirectoriesAsync), sessionProcessesAsync().then(processes => {
