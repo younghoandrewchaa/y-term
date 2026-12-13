@@ -51,7 +51,13 @@ const api: TerminalAPI = {
     ipcRenderer.on('attention:activate', receive);
     return () => { ipcRenderer.removeListener('attention:activate', receive); };
   },
-  setLayout: (ids, active) => ipcRenderer.send('session:layout', ids, active),
+  setLayout: layout => ipcRenderer.send('session:layout', layout),
+  canResume: cwd => ipcRenderer.invoke('session:can-resume', cwd),
+  onStartupChange: listener => {
+    const receive = (_event: IpcRendererEvent, restore: boolean, resume: boolean) => listener(restore, resume);
+    ipcRenderer.on('preferences:startup', receive);
+    return () => { ipcRenderer.removeListener('preferences:startup', receive); };
+  },
   takeRestoredTabs: () => ipcRenderer.invoke('session:take-restore'),
 };
 contextBridge.exposeInMainWorld('terminal', api);

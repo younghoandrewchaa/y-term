@@ -11,10 +11,12 @@ import { isAbsolute } from 'node:path';
 import { findFileLink, openFileLink } from './file-links.ts';
 import type { GitService } from './git.ts';
 import type { VsCodeDiff } from './vscode-diff.ts';
-import type { RestoredTabs } from '../shared/terminal-protocol.ts';
+import type { Workspace, LiveWorkspace } from '../shared/spaces.ts';
+import { usableDirectory } from './shell.ts';
 
 export function registerTerminalIpc(manager: SessionManager, preferences: PreferencesStore, documentUrl: string, updates: UpdateManager,
-  badge: AttentionBadge, notify: (sender: WebContents, tab: string, title: string, body: string) => void, git: GitService, vscode: VsCodeDiff, restores: Map<number, RestoredTabs>): void {
+  badge: AttentionBadge, notify: (sender: WebContents, tab: string, title: string, body: string) => void, git: GitService, vscode: VsCodeDiff, restores: Map<number, Workspace>,
+  layoutChanged: (owner: number, layout: LiveWorkspace) => void, settingsChanged: () => void): void {
   function owner(event: IpcMainEvent | IpcMainInvokeEvent): number {
     if (!BrowserWindow.fromWebContents(event.sender) || !isTrustedFrame(event.senderFrame?.url, documentUrl, event.senderFrame === event.sender.mainFrame)) {
       throw new Error('Untrusted terminal request.');
@@ -35,6 +37,10 @@ export function registerTerminalIpc(manager: SessionManager, preferences: Prefer
     return id;
   });
   ipcMain.handle('terminal:close', (event, id) => manager.close(owner(event), id));
+  ipcMain.handle('session:can-resume', (event, cwd) => {
+    owner(event);
+    return preferences.get().resumeAgents && usableDirectory(cwd);
+  });
   ipcMain.handle('session:take-restore', event => {
     const id = owner(event);
     const restored = restores.get(id);
@@ -45,7 +51,13 @@ export function registerTerminalIpc(manager: SessionManager, preferences: Prefer
   ipcMain.handle('preferences:save', (event, value) => {
     owner(event);
     // Window placement belongs to the main process, not renderer preferences.
-    return preferences.save({ ...value, bounds: preferences.get().bounds });
+    const before = preferences.get();
+    const saved = preferences.save({ ...value, bounds: before.bounds });
+    if (before.restoreSpaces !== saved.restoreSpaces || before.resumeAgents !== saved.resumeAgents) {
+      for (const window of BrowserWindow.getAllWindows()) window.webContents.send('preferences:startup', saved.restoreSpaces, saved.resumeAgents);
+      settingsChanged();
+    }
+    return saved;
   });
   ipcMain.handle('terminal:open-link', async (event, value) => {
     owner(event);
@@ -114,7 +126,7 @@ export function registerTerminalIpc(manager: SessionManager, preferences: Prefer
   listen('terminal:write', (event, id, data, binary) => manager.write(event.sender.id, id, data, binary));
   listen('terminal:resize', (event, id, cols, rows) => manager.resize(event.sender.id, id, cols, rows));
   listen('terminal:ack', (event, id, sequence) => manager.ack(event.sender.id, id, sequence));
-  listen('session:layout', (event, ids, active) => manager.arrange(event.sender.id, ids, active));
+  listen('session:layout', (event, layout) => layoutChanged(event.sender.id, layout));
   listen('attention:count', (event, count) => badge.set(event.sender.id, count));
   listen('attention:notify', (event, tab, title, body) => {
     if (typeof tab !== 'string' || !/^tab-\d+$/.test(tab)) return;

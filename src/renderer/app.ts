@@ -1,9 +1,11 @@
+import { defaultSpace, highestStatus, MAX_TABS, successor, type SavedSpace, type SpaceInfo } from '../shared/spaces.ts';
+import { customize, editName, iconFor, popup } from './space-controls.ts';
 import '@xterm/xterm/css/xterm.css';
 import './styles.css';
 import { HANGUL_FONT, TerminalView } from './terminal-view.ts';
 import { attachSidebarResize } from './sidebar-resize.ts';
 import type { AttentionSignal } from '../shared/attention.ts';
-import { AGENT_LABELS, resumeCommand } from '../shared/agent-resume.ts';
+import { resumeCommand } from '../shared/agent-resume.ts';
 import { resolveTheme, type MenuAction, type Preferences, type RestoredTab } from '../shared/terminal-protocol.ts';
 import type { UpdateState } from '../shared/update-protocol.ts';
 import { agentStatusLabel, closeNeedsConfirmation, reduceAgentStatus } from '../shared/agent-status.ts';
@@ -28,8 +30,173 @@ const settings = element<HTMLDialogElement>('settings');
 const settingsForm = element<HTMLFormElement>('settings-form');
 const findBar = element('find-bar');
 const findInput = element<HTMLInputElement>('find-input');
-interface Tab { button: HTMLButtonElement; label: HTMLElement; wrapper: HTMLElement; panel: HTMLElement; view: TerminalView; cwd: string; destination?: string; remotePath?: string; shell: string; agent?: string; agentPid?: number; attention: boolean; agentStatus: AgentStatusState; statusLabel: HTMLElement; lastStatusNotification: number; opener?: Tab; number: HTMLElement; blockedAt?: number }
-const tabs: Tab[] = [];
+interface Tab { space: Space; name?: string; button: HTMLButtonElement; label: HTMLElement; wrapper: HTMLElement; panel: HTMLElement; view: TerminalView; cwd: string; destination?: string; remotePath?: string; shell: string; agent?: string; agentPid?: number; attention: boolean; agentStatus: AgentStatusState; statusLabel: HTMLElement; lastStatusNotification: number; opener?: Tab; number: HTMLElement; blockedAt?: number }
+interface Space extends SpaceInfo {
+  tabs: Tab[];
+  history: Tab[];
+  pending: RestoredTab[];
+  initial: number;
+  row: HTMLButtonElement;
+}
+const spaces: Space[] = [];
+let current: Space;
+let tabs: Tab[] = [];
+let hydrating = false;
+let movingSpace: Space | undefined;
+const allTabs = () => spaces.flatMap(space => space.tabs);
+const countTabs = (space: Space) => space.tabs.length + space.pending.length;
+const totalTabs = () => spaces.reduce((n, space) => n + countTabs(space), 0);
+const spaceList = element('spaces');
+
+function refreshSpaces(): void {
+  element('session-count').textContent = String(spaces.length);
+  spaces.forEach((space, index) => {
+    const { row } = space;
+    row.setAttribute('aria-current', String(!inboxOpen && current === space));
+    const indicator = row.querySelector<HTMLElement>('.space-status')!;
+    const status = highestStatus(space.tabs.map(tab => agentStatusLabel(tab.agentStatus))) ?? (space.tabs.some(tab => tab.attention) ? 'Attention' : undefined);
+    indicator.dataset.status = status ?? '';
+    row.title = [space.name, status].filter(Boolean).join(' · ');
+    row.querySelector('.space-count')!.textContent = String(countTabs(space));
+    row.querySelector('.space-number')!.textContent = index < 9 ? String(index + 1) : '';
+  });
+}
+function makeSpace(saved: SavedSpace): Space {
+  const row = document.createElement('button');
+  row.className = 'space';
+  row.draggable = true;
+  const { name, icon, colour } = saved;
+  const space: Space = { name, icon, colour, tabs: [], history: [], pending: saved.tabs, initial: saved.active, row };
+  const title = document.createElement('span');
+  title.className = 'space-name';
+  title.textContent = name;
+  const badge = (type: string) => {
+    const span = document.createElement('span');
+    span.className = 'space-' + type;
+    return span;
+  };
+  row.append(badge('number'), iconFor(space), title, badge('status'), badge('count'));
+  row.onclick = () => switchSpace(space);
+  row.onkeydown = event => {
+    if (event.target !== row) return;
+    const index = spaces.indexOf(space);
+    const target = ({ ArrowUp: index - 1, ArrowDown: index + 1, Home: 0, End: spaces.length - 1 } as Record<string, number>)[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    if (spaces[target]) { switchSpace(spaces[target]); spaces[target].row.focus(); }
+  };
+  const rename = () => editName(title, space.name, value => {
+    title.textContent = space.name = value || space.name;
+    publishLayout();
+    updateHeader();
+  });
+  row.ondblclick = rename;
+  row.oncontextmenu = event => popup(event, [
+    ['New Tab', () => { switchSpace(space); void newTab(); }],
+    ['Rename', rename],
+    ['Change Icon and Colour…', () => customize(space, () => { row.querySelector('svg')!.replaceWith(iconFor(space)); publishLayout(); })],
+    ['Delete Space…', () => deleteSpace(space), spaces.length === 1],
+  ]);
+  row.ondragstart = event => {
+    movingSpace = space;
+    event.dataTransfer!.setData('application/x-y-term-space', name);
+    event.dataTransfer!.effectAllowed = 'move';
+  };
+  row.ondragend = () => { movingSpace = undefined; delete row.dataset.drop; };
+  row.ondragover = event => {
+    if (!movingSpace && !isTabDrag(event)) return;
+    event.preventDefault();
+    row.dataset.drop = movingSpace ? (event.offsetY < row.offsetHeight / 2 ? 'before' : 'after') : 'inside';
+  };
+  row.ondragleave = () => { delete row.dataset.drop; };
+  row.ondrop = event => {
+    event.preventDefault();
+    const after = row.dataset.drop === 'after';
+    delete row.dataset.drop;
+    if (dragged) { const tab = dragged; dragged = undefined; delete tab.wrapper.dataset.dragging; moveTo(tab, space); }
+    else if (movingSpace && movingSpace !== space) {
+      spaces.splice(spaces.indexOf(movingSpace), 1);
+      spaces.splice(spaces.indexOf(space) + Number(after), 0, movingSpace);
+      spaceList.insertBefore(movingSpace.row, after ? row.nextSibling : row);
+      movingSpace = undefined;
+      publishLayout();
+    }
+  };
+  spaces.push(space);
+  spaceList.append(row);
+  return space;
+}
+function createSpace(moving?: Tab): void {
+  if (!moving && totalTabs() >= MAX_TABS) { report('Maximum 32 tabs per window.'); return; }
+  element('sidebar').hidden = false;
+  let n = 1;
+  while (spaces.some(s => s.name === 'Space ' + n)) n++;
+  const placeholder = document.createElement('span');
+  spaceList.append(placeholder);
+  editName(placeholder, 'Space ' + n, name => {
+    placeholder.remove();
+    const space = makeSpace(defaultSpace(name || 'Space ' + n));
+    if (moving) moveTo(moving, space);
+    else { switchSpace(space); void newTab(); }
+    space.row.scrollIntoView({ block: 'nearest' });
+  }, () => { placeholder.remove(); active?.view.focus(); });
+}
+function switchSpace(space: Space): void {
+  current = space;
+  tabs = space.tabs;
+  inboxOpen = false;
+  if (space.pending.length) {
+    // Tabs moved here before the first visit already have running shells. Append
+    // them after the saved tabs without starting their sessions a second time.
+    hydrating = true;
+    const moved = tabs.splice(0);
+    const pending = space.pending.splice(0);
+    for (const saved of pending) void newTab(saved);
+    tabs.push(...moved);
+    if (!space.history.length && tabs[space.initial]) space.history.push(tabs[space.initial]);
+    hydrating = false;
+  }
+  tablist.replaceChildren(...tabs.map(tab => tab.wrapper));
+  renumberTabs();
+  const next = space.history[0] ?? tabs[0];
+  if (next) select(next);
+  else { show(undefined); element('empty-new-tab').focus(); }
+  space.row.scrollIntoView({ block: 'nearest' });
+}
+function deleteSpace(space: Space): void {
+  const count = countTabs(space);
+  if (spaces.length <= 1) return;
+  if (count && !confirm(`Delete “${space.name}” and close ${count} tab${count === 1 ? '' : 's'}? All running processes in this Space will stop.`)) return;
+  const index = spaces.indexOf(space);
+  spaces.splice(index, 1);
+  space.row.remove();
+  for (const tab of space.tabs) { tab.panel.remove(); void tab.view.close().catch(report); }
+  if (current === space || (active && space.tabs.includes(active))) switchSpace(current === space ? spaces[Math.min(index, spaces.length - 1)] : current);
+  else { renderInbox(); publishLayout(); }
+  publishAttention();
+  refreshSpaces();
+}
+function removeFromSpace(tab: Tab): void {
+  const index = tabs.indexOf(tab);
+  tabs.splice(index, 1);
+  tab.wrapper.remove();
+  detachOpener(tabs, tab);
+  current.history = current.history.filter(item => item !== tab);
+  const next = successor(tabs, current.history, index);
+  if (next && !current.history.length) current.history.push(next);
+}
+function moveTo(tab: Tab, space: Space): void {
+  if (space === current || !tabs.includes(tab)) return;
+  removeFromSpace(tab);
+  tab.space = space;
+  space.tabs.push(tab);
+  if (!space.history.length && !space.pending.length) space.history.push(tab);
+  switchSpace(current);
+}
+element('new-space').onclick = () => createSpace();
+element('new-space').ondragover = event => { if (isTabDrag(event)) event.preventDefault(); };
+element('new-space').ondrop = event => { if (dragged) { event.preventDefault(); createSpace(dragged); } };
+
 let active: Tab | undefined;
 let preferences: Preferences;
 let counter = 0;
@@ -124,6 +291,7 @@ function renumberTabs(): void {
 }
 let tabNumbersTimer: ReturnType<typeof setTimeout> | undefined;
 function showTabNumbers(show: boolean): void {
+  delete element('sidebar').dataset.showSpaceNumbers;
   clearTimeout(tabNumbersTimer);
   tabNumbersTimer = undefined;
   if (show) element('sidebar').dataset.showTabNumbers = '';
@@ -131,22 +299,26 @@ function showTabNumbers(show: boolean): void {
 }
 // Capture phase: xterm handles keys on its textarea and must not hide them from this.
 window.addEventListener('keydown', event => {
-  if (event.key === 'Meta' && !event.shiftKey && !event.ctrlKey && !event.altKey) {
+  if (event.metaKey && event.altKey && ['Meta','Alt'].includes(event.key)) {
+    showTabNumbers(false);
+    element('sidebar').dataset.showSpaceNumbers = '';
+  } else if (event.key === 'Meta' && !event.shiftKey && !event.ctrlKey && !event.altKey) {
     if (!event.repeat && tabNumbersTimer === undefined) tabNumbersTimer = setTimeout(() => showTabNumbers(true), 300);
   } else showTabNumbers(false);
 }, true);
-window.addEventListener('keyup', event => { if (event.key === 'Meta') showTabNumbers(false); }, true);
+window.addEventListener('keyup', event => { if (event.key === 'Meta' || event.key === 'Alt') showTabNumbers(false); }, true);
 window.addEventListener('blur', () => showTabNumbers(false));
 function updateHeader(): void {
   const title = active?.label.textContent || 'Y-Term';
   const position = inboxOpen ? inboxPosition(queue(), active) : undefined;
-  element('active-title').textContent = !inboxOpen ? title : position ? `Inbox · ${position.position} of ${position.count} · ${title}` : 'Inbox';
+  element('active-title').textContent = !inboxOpen ? '' : position ? `Inbox · ${active?.space.name} · ${position.position} of ${position.count} · ${title}` : 'Inbox';
   element('active-directory').textContent = (active?.destination ? active.remotePath : active?.cwd) || '';
+  element('active-shell').parentElement!.hidden = !active;
   element('active-shell').textContent = active?.destination ? 'SSH' : active ? `${active.agent ?? active.shell} · Local` : 'Local';
-  element('session-count').textContent = String(tabs.length);
-  element('empty-state').hidden = tabs.length > 0;
+  refreshSpaces();
+  element('empty-state').hidden = inboxOpen || tabs.length > 0;
 }
-function queue(): Tab[] { return inboxQueue(tabs, tab => tab.blockedAt); }
+function queue(): Tab[] { return inboxQueue(allTabs(), tab => tab.blockedAt); }
 function renderInbox(): void {
   const waiting = queue();
   const count = element('inbox-count');
@@ -188,10 +360,12 @@ function hasAttention(tab: Tab): boolean {
   const label = agentStatusLabel(tab.agentStatus);
   return tab.attention || label === 'Blocked' || label === 'Done';
 }
-function publishAttention(): void { window.terminal.setAttentionCount(tabs.filter(hasAttention).length); }
+function publishAttention(): void { window.terminal.setAttentionCount(allTabs().filter(hasAttention).length); }
 function renderTabStatus(tab: Tab): void {
   const label = agentStatusLabel(tab.agentStatus);
   tab.statusLabel.textContent = label ?? '';
+  tab.statusLabel.title = label ?? '';
+  tab.button.title = [tab.label.textContent, tab.remotePath || tab.cwd, label].filter(Boolean).join(' · ');
   tab.statusLabel.hidden = !label;
   if (label) tab.wrapper.dataset.agentStatus = label.toLowerCase();
   else delete tab.wrapper.dataset.agentStatus;
@@ -201,9 +375,10 @@ function renderTabStatus(tab: Tab): void {
   if (description) tab.button.setAttribute('aria-description', description);
   else tab.button.removeAttribute('aria-description');
   publishAttention();
+  refreshSpaces();
 }
 function updateAgentStatus(tab: Tab, event: AgentStatusEvent): void {
-  if (!tabs.includes(tab)) return;
+  if (!allTabs().includes(tab)) return;
   const before = agentStatusLabel(tab.agentStatus);
   tab.agentStatus = reduceAgentStatus(tab.agentStatus, event);
   const label = agentStatusLabel(tab.agentStatus);
@@ -221,13 +396,26 @@ function updateAgentStatus(tab: Tab, event: AgentStatusEvent): void {
       label === 'Blocked' ? `Waiting for you in ${directoryName(tab.cwd)}` : `Finished in ${directoryName(tab.cwd)}`);
   }
 }
-// Main keeps the sidebar order so an update restart can reopen the same tabs.
 function publishLayout(): void {
-  window.terminal.setLayout(tabs.flatMap(tab => tab.view.sessionId ?? []), active?.view.sessionId);
+  if (hydrating || !current) return;
+  refreshSpaces();
+  const sessionIds: (string | undefined)[] = [];
+  const saved = spaces.map(space => {
+    const { name, icon, colour } = space;
+    const tabs = [...space.pending];
+    for (const _ of space.pending) sessionIds.push(undefined);
+    for (const tab of space.tabs) {
+      sessionIds.push(tab.view.sessionId);
+      tabs.push({ name: tab.name, cwd: tab.cwd });
+    }
+    const active = space.pending.length ? space.initial : Math.max(0, space.tabs.indexOf(space.history[0]));
+    return { name, icon, colour, tabs, active };
+  });
+  window.terminal.setLayout({ spaces: saved, selected: spaces.indexOf(current), sessionIds });
 }
 function needsAttention(tab: Tab, signal: AttentionSignal): void {
   // The user is already looking at it; repeated signals collapse until it is seen.
-  if (!tabs.includes(tab) || isViewed(tab) || tab.attention) return;
+  if (!allTabs().includes(tab) || isViewed(tab) || tab.attention) return;
   tab.attention = true;
   renderTabStatus(tab);
   window.terminal.notifyAttention(tab.button.id, signal.title || tab.label.textContent || 'Y-Term', signal.body || `Needs your attention in ${directoryName(tab.cwd)}`);
@@ -238,6 +426,12 @@ function clearAttention(tab: Tab): void {
   renderTabStatus(tab);
 }
 function select(tab: Tab): void {
+  if (tab.space !== current) {
+    tab.space.history = [tab, ...tab.space.history.filter(t => t !== tab)];
+    switchSpace(tab.space);
+    return;
+  }
+  current.history = [tab, ...current.history.filter(t => t !== tab)];
   inboxOpen = false;
   show(tab);
 }
@@ -245,7 +439,7 @@ function select(tab: Tab): void {
 function show(tab: Tab | undefined): void {
   active = tab;
   if (tab) clearAttention(tab);
-  for (const item of tabs) {
+  for (const item of allTabs()) {
     const selected = !inboxOpen && item === tab;
     item.button.setAttribute('aria-selected', String(selected));
     item.panel.hidden = item !== tab;
@@ -253,13 +447,14 @@ function show(tab: Tab | undefined): void {
   renderInbox();
   publishLayout();
   if (!tab) return;
-  tab.button.scrollIntoView({ block: 'nearest' });
+  tab.button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   tab.view.focus();
 }
 async function newTab(restore?: RestoredTab): Promise<Tab | undefined> {
-  if (tabs.length >= 32) { report('Close a tab before opening another (maximum 32 tabs).'); return; }
+  if (!current) return;
+  if (!restore && totalTabs() >= MAX_TABS) { report('Close a tab before opening another (maximum 32 tabs).'); return; }
   // A restored tab starts in its saved directory instead of the active tab's.
-  const source = restore ? undefined : active;
+  const source = restore ? undefined : current.history[0];
   const sourceId = source?.view.sessionId;
   const n = ++counter;
   const wrapper = document.createElement('div'); wrapper.className = 'tab'; wrapper.setAttribute('role', 'presentation');
@@ -268,7 +463,7 @@ async function newTab(restore?: RestoredTab): Promise<Tab | undefined> {
   const directory = document.createElement('span'); directory.className = 'tab-directory';
   const statusLabel = document.createElement('span'); statusLabel.className = 'tab-agent-status'; statusLabel.hidden = true;
   const meta = document.createElement('span'); meta.className = 'tab-meta'; meta.append(directory, statusLabel);
-  const initialCwd = restore ? restore.cwd ?? preferences.cwd : active?.cwd || preferences.cwd;
+  const initialCwd = restore ? restore.cwd ?? preferences.cwd : source?.cwd || preferences.cwd;
   directory.textContent = directoryName(initialCwd);
   const text = document.createElement('span'); text.className = 'tab-text'; text.append(label, meta);
   const number = document.createElement('span'); number.className = 'tab-number'; number.setAttribute('aria-hidden', 'true');
@@ -287,19 +482,21 @@ async function newTab(restore?: RestoredTab): Promise<Tab | undefined> {
   const view = new TerminalView(host, displayPreferences(), title => {
     if (tab.destination) return;
     shellTitle = title;
-    label.textContent = title || `Shell ${n}`;
-    button.title = label.textContent;
+    refreshTitle();
     if (active?.button === button) updateHeader();
   }, value => {
     statusText.textContent = value; status.hidden = false;
   }, cwd => {
     tab.cwd = cwd;
+    refreshTitle();
+    publishLayout();
     if (!tab.destination) directory.textContent = directoryName(cwd);
     if (active === tab) updateHeader();
   }, (agent, agentPid) => {
     if (tab.agent && (tab.agent !== agent || tab.agentPid !== agentPid)) updateAgentStatus(tab, { type: 'reset' });
     tab.agent = agent;
     tab.agentPid = agentPid;
+    publishLayout();
     const icon = element<HTMLTemplateElement>(agent ? 'agent-icon' : 'session-icon').content.cloneNode(true) as DocumentFragment;
     if (agent) icon.querySelector('svg')?.setAttribute('aria-label', `${agent} running`);
     button.querySelector('svg')?.replaceWith(icon);
@@ -308,47 +505,68 @@ async function newTab(restore?: RestoredTab): Promise<Tab | undefined> {
     if (active === tab) updateHeader();
   }, signal => needsAttention(tab, signal), report => updateAgentStatus(tab, { type: 'report', report, viewed: isViewed(tab) }),
   () => { if (tab.destination) showRemote(); updateAgentStatus(tab, { type: 'reset' }); }, showRemote);
+  function refreshTitle(): void {
+    label.textContent = tab.name || tab.destination || shellTitle || `Shell ${n}`;
+    button.title = [label.textContent, tab.remotePath || tab.cwd, agentStatusLabel(tab.agentStatus)].filter(Boolean).join(' · ');
+  }
   function showRemote(destination?: string, path?: string): void {
     tab.destination = destination;
     tab.remotePath = path;
-    label.textContent = destination || shellTitle || `Shell ${n}`;
+    refreshTitle();
     directory.textContent = destination ? (path ? directoryName(path) : 'SSH') : directoryName(tab.cwd);
-    button.title = destination && path ? `${destination} · ${path}` : label.textContent;
+
     if (active === tab) updateHeader();
   }
-  const tab: Tab = { button, label, wrapper, panel, view, cwd: initialCwd, shell: preferences.shell.split('/').pop() || preferences.shell,
+  const tab: Tab = { space: current, name: restore?.name, button, label, wrapper, panel, view, cwd: initialCwd, shell: preferences.shell.split('/').pop() || preferences.shell,
     attention: false, agentStatus: { unseenCompletion: false }, statusLabel, lastStatusNotification: 0, opener: source, number };
+  refreshTitle();
+  const rename = () => editName(label, label.textContent || '', name => {
+    tab.name = name || undefined;
+    refreshTitle();
+    publishLayout();
+    if (active === tab) view.focus();
+  });
+  button.ondblclick = rename;
+  wrapper.oncontextmenu = event => popup(event, [
+    ['Rename', rename],
+    ['Move to Space ›', spaces.map((space, i) => [`${i+1}. ${space.name}`, () => moveTo(tab, space), space === current]), spaces.length === 1],
+    ['Close Tab', () => void requestCloseTab(tab)],
+  ]);
   const index = insertAfterOpener(tabs, tab, source, item => item.opener);
-  tablist.insertBefore(wrapper, tablist.children[index] ?? null);
+  if (!hydrating) tablist.insertBefore(wrapper, tablist.children[index] ?? null);
   renumberTabs();
   view.terminal.onData(() => clearAttention(tab));
   button.onclick = () => select(tab);
   close.onclick = () => void requestCloseTab(tab).catch(report);
   attachTabDrag(tab);
   button.onkeydown = event => {
+    if (event.target !== button) return;
     if (['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(event.key)) {
       event.preventDefault(); cycle(event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1, tab); active?.button.focus();
     } else if (event.key === 'Home' || event.key === 'End') {
       event.preventDefault(); select(tabs[event.key === 'Home' ? 0 : tabs.length - 1]); active?.button.focus();
     }
   };
-  select(tab);
+  if (!hydrating) select(tab);
+  else panel.hidden = true;
   try {
-    await view.start(sourceId, restore?.cwd);
+    await view.start(sourceId, restore?.cwd ?? (sourceId ? undefined : source?.cwd));
     publishLayout();
     // The shell holds typed input until its prompt is ready.
-    if (restore?.resume && view.sessionId) window.terminal.write(view.sessionId, `${resumeCommand(restore.resume)}\r`);
+    if (restore?.resume && restore.cwd && await window.terminal.canResume(restore.cwd) && view.sessionId && allTabs().includes(tab)) {
+      window.terminal.write(view.sessionId, `${resumeCommand(restore.resume)}\r`);
+    }
   }
-  catch (error) { if (tabs.includes(tab)) { statusText.textContent = String(error); status.hidden = false; } }
+  catch (error) { if (allTabs().includes(tab)) { statusText.textContent = String(error); status.hidden = false; } }
   return tab;
 }
-// Drag a tab up or down the sidebar. The custom type keeps file-drop handlers and xterm from treating it as a paste.
+// Drag a tab along the tab bar. The custom type keeps file-drop handlers and xterm from treating it as a paste.
 const TAB_DRAG_TYPE = 'application/x-y-term-tab';
 let dragged: Tab | undefined;
 function clearDropMarks(): void { for (const item of tabs) delete item.wrapper.dataset.drop; }
-/** The slot under the pointer: before the first tab whose middle is below it. The list, not each tab, owns this, so the gaps between tabs work too. */
-function dropSlot(clientY: number): number {
-  const index = tabs.findIndex(item => { const box = item.wrapper.getBoundingClientRect(); return clientY < box.top + box.height / 2; });
+/** The slot under the pointer: before the first tab whose middle is to the right of it. The list, not each tab, owns this, so the gaps between tabs work too. */
+function dropSlot(clientX: number): number {
+  const index = tabs.findIndex(item => { const box = item.wrapper.getBoundingClientRect(); return clientX < box.left + box.width / 2; });
   return index === -1 ? tabs.length : index;
 }
 function isTabDrag(event: DragEvent): boolean { return !!dragged && !!event.dataTransfer?.types.includes(TAB_DRAG_TYPE); }
@@ -356,7 +574,7 @@ tablist.addEventListener('dragover', event => {
   if (!dragged || !isTabDrag(event)) return;
   event.preventDefault();
   event.dataTransfer!.dropEffect = 'move';
-  const slot = dropSlot(event.clientY);
+  const slot = dropSlot(event.clientX);
   const from = tabs.indexOf(dragged);
   clearDropMarks();
   // Dropping next to itself would not move the tab, so no line.
@@ -372,7 +590,7 @@ tablist.addEventListener('drop', event => {
   event.preventDefault();
   const moving = dragged;
   clearDropMarks();
-  if (!moveTab(tabs, tabs.indexOf(moving), dropSlot(event.clientY))) return;
+  if (!moveTab(tabs, tabs.indexOf(moving), dropSlot(event.clientX))) return;
   tablist.insertBefore(moving.wrapper, tabs[tabs.indexOf(moving) + 1]?.wrapper ?? null);
   renumberTabs();
   publishLayout();
@@ -407,28 +625,18 @@ async function requestCloseTab(tab = active): Promise<void> {
 }
 function closeTab(tab = active): void {
   if (!tab) return;
-  const index = tabs.indexOf(tab); if (index === -1) return;
-  tabs.splice(index, 1); tab.wrapper.remove(); tab.panel.remove();
-  detachOpener(tabs, tab);
-  renumberTabs();
-  publishAttention();
+  if (!tabs.includes(tab)) return;
+  removeFromSpace(tab);
+  tab.panel.remove();
   void tab.view.close().catch(report);
-  publishLayout();
-  if (active === tab) {
-    active = undefined;
-    const next = tabs[Math.min(index, tabs.length - 1)];
-    if (inboxOpen && next) openInbox(queue()[0]);
-    else if (next) select(next);
-    else {
-      inboxOpen = false;
-      report('No open shells. Press ⌘T to start a new session.');
-      element('empty-state').hidden = false;
-      element('empty-new-tab').focus();
-    }
-  }
-  renderInbox();
+  publishAttention();
+  if (inboxOpen) {
+    renumberTabs();
+    if (active === tab) { active = undefined; openInbox(queue()[0]); }
+    else { renderInbox(); publishLayout(); }
+  } else switchSpace(current);
 }
-function cycle(direction: number, from = active): void {
+function cycle(direction: number, from = current.history[0]): void {
   if (!from && tabs.length) select(tabs[0]);
   else if (from && tabs.length) select(tabs[(tabs.indexOf(from) + direction + tabs.length) % tabs.length]);
 }
@@ -440,7 +648,7 @@ function displayPreferences() {
 function applyPreferences(): void {
   const display = displayPreferences();
   document.documentElement.dataset.theme = display.theme;
-  for (const tab of tabs) { tab.view.apply(display); tab.view.fit(); }
+  for (const tab of allTabs()) { tab.view.apply(display); tab.view.fit(); }
 }
 function openSettings(): void {
   for (const [key, value] of Object.entries(preferences)) {
@@ -466,7 +674,16 @@ function toggleSidebar(): void {
 function action(command: MenuAction): void {
   // App menus can fire while a modal owns focus; keep actions inside the dialog.
   if (document.querySelector('dialog[open]')) return;
-  if (command === 'new-tab') void newTab().catch(report);
+  if (!current || document.querySelector('.rename')) return;
+  document.querySelector<HTMLElement>('.context-menu:popover-open')?.hidePopover();
+  if (command === 'new-space') createSpace();
+  else if (command === 'next-space' || command === 'previous-space') {
+    switchSpace(spaces[(spaces.indexOf(current) + (command === 'next-space' ? 1 : -1) + spaces.length) % spaces.length]);
+  } else if (command.startsWith('select-space-')) {
+    const space = spaces[Number(command.slice(-1)) - 1];
+    if (space) switchSpace(space);
+  }
+  else if (command === 'new-tab') void newTab().catch(report);
   else if (command === 'toggle-sidebar') toggleSidebar();
   // Closing from the Inbox would end whichever agent happens to be shown.
   else if (command === 'close-tab') { if (!inboxOpen) void requestCloseTab().catch(report); }
@@ -494,7 +711,7 @@ settings.addEventListener('close', () => { active?.view.focus(); if (active) cle
 settingsForm.onsubmit = event => {
   event.preventDefault();
   const values = new FormData(settingsForm);
-  const value = { ...preferences, ...Object.fromEntries(values), fontSize: Number(values.get('fontSize')), scrollback: Number(values.get('scrollback')), shellIntegration: values.has('shellIntegration') } as Preferences;
+  const value = { ...preferences, ...Object.fromEntries(values), fontSize: Number(values.get('fontSize')), scrollback: Number(values.get('scrollback')), restoreSpaces: values.has('restoreSpaces'), resumeAgents: values.has('resumeAgents'), shellIntegration: values.has('shellIntegration') } as Preferences;
   void window.terminal.savePreferences(value).then(saved => {
     preferences = saved; applyPreferences(); settings.close(); report('Settings saved. New tabs use the configured shell, directory and shell integration setting.');
   }).catch(error => { element('settings-error').textContent = String(error); });
@@ -507,11 +724,15 @@ findInput.onkeydown = event => {
 element('find-next').onclick = () => find();
 element('find-previous').onclick = () => find(true);
 element('find-close').onclick = () => { findBar.hidden = true; active?.view.focus(); };
+window.terminal.onStartupChange((restoreSpaces, resumeAgents) => {
+  if (preferences) Object.assign(preferences, { restoreSpaces, resumeAgents });
+});
 window.terminal.onAction(action);
 window.terminal.onAttentionActivate(id => {
-  const tab = tabs.find(item => item.button.id === id);
-  if (!tab || document.querySelector('dialog[open]')) return;
-  if (tab.blockedAt !== undefined) openInbox(tab);
+  const tab = allTabs().find(item => item.button.id === id);
+  if (!tab) return;
+  const dialog = document.querySelector('dialog[open]');
+  if (dialog) dialog.addEventListener('close', () => { if (allTabs().includes(tab)) select(tab); }, { once: true });
   else select(tab);
 });
 element('inbox').onclick = () => openInbox();
@@ -521,18 +742,19 @@ element('inbox-go').onclick = () => { if (active) select(active); };
 window.addEventListener('focus', () => { if (active) clearAttention(active); });
 document.addEventListener('visibilitychange', () => { if (active && isViewed(active)) clearAttention(active); });
 window.addEventListener('beforeunload', () => {
-  for (const tab of tabs) void tab.view.close();
+  for (const tab of allTabs()) void tab.view.close();
   window.terminal.setAttentionCount(0);
 });
 async function restoreTabs(): Promise<void> {
   const restored = await window.terminal.takeRestoredTabs();
-  if (!restored?.tabs.length) { await newTab(); return; }
-  const opened: (Tab | undefined)[] = [];
-  for (const tab of restored.tabs) opened.push(await newTab(tab));
-  const selected = opened[restored.active] ?? opened.findLast(Boolean);
-  if (selected && tabs.includes(selected)) select(selected);
-  const agents = [...new Set(restored.tabs.flatMap(tab => tab.resume ? AGENT_LABELS[tab.resume.agent] : []))];
-  report(`Reopened ${restored.tabs.length} ${restored.tabs.length === 1 ? 'tab' : 'tabs'} after updating${agents.length ? ` and resumed ${agents.join(' and ')} sessions` : ''}.`);
+  if (!restored) {
+    switchSpace(makeSpace(defaultSpace()));
+    await newTab();
+    return;
+  }
+  restored.spaces.forEach(makeSpace);
+  switchSpace(spaces[restored.selected]);
+  report(`Restored ${spaces.length} Space${spaces.length === 1 ? '' : 's'} · ${totalTabs()} tab${totalTabs() === 1 ? '' : 's'}`);
 }
 void window.terminal.getPreferences().then(value => {
   preferences = value;

@@ -11,7 +11,10 @@ export async function verifyAgentStatus(application: ElectronApplication, page: 
   };
   await application.evaluate(({ ipcMain, Notification }) => {
     const state = { active: '', notifications: 0, shown: [] as InstanceType<typeof Notification>[],
-      show: Notification.prototype.show, supported: Notification.isSupported, listener: (_event: unknown, _ids: string[], active: string) => { state.active = active; },
+      show: Notification.prototype.show, supported: Notification.isSupported, listener: (_event: unknown, layout: import('../src/shared/spaces.ts').LiveWorkspace) => {
+        const offset = layout.spaces.slice(0, layout.selected).reduce((n, s) => n + s.tabs.length, 0);
+        state.active = layout.sessionIds?.[offset + layout.spaces[layout.selected].active] ?? '';
+      },
       notified: () => { state.notifications++; } };
     // Observe delivery after main-process filtering, replacing only the OS boundary.
     Notification.isSupported = () => true;

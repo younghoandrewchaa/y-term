@@ -230,24 +230,24 @@ test('starts in a requested directory unless a source tab is given', () => {
   assert.deepEqual(directories, ['/restored', '/source']);
 });
 
-test('reports live tabs in sidebar order with fresh directories and the active tab', () => {
+test('snapshots only live sessions of their owner, with fresh directories on request', () => {
   const ptys: FakePty[] = [];
-  const directories: Record<number, string> = { 100: '/a', 101: '/b-now' };
+  const directories: Record<number, string> = { 100: '/a-now' };
   const manager = new SessionManager(() => {
     const pty = new FakePty(); pty.pid = 100 + ptys.length; ptys.push(pty); return pty;
   }, () => {}, () => {}, pid => directories[pid]);
-  const [a, b, c] = [0, 1, 2].map(() => manager.create(1, { cols: 80, rows: 24 }));
+  const a = manager.create(1, { cols: 80, rows: 24 });
+  const b = manager.create(1, { cols: 80, rows: 24 });
   const foreign = manager.create(2, { cols: 80, rows: 24 });
-  manager.arrange(1, [b, foreign, 'unknown', a, c], b);
-  ptys[2].exit({ exitCode: 0 });
-  assert.deepEqual(manager.tabsOf(1), { tabs: [{ pid: 101, cwd: '/b-now' }, { pid: 100, cwd: '/a' }], active: 0 });
-  manager.arrange(1, [a], foreign);
-  assert.deepEqual(manager.tabsOf(1).active, 0, 'a foreign active tab is ignored');
-  assert.deepEqual(manager.tabsOf(1).tabs.map(tab => tab.pid), [100, 101], 'unreported tabs follow in creation order');
-  manager.arrange(1, 'not a list', a);
+  assert.equal(manager.snapshotSession(1, a, true)?.cwd, '/a-now');
+  assert.equal(manager.snapshotSession(1, a, false)?.cwd, undefined, 'without fresh, only a refreshed directory is known');
+  assert.equal(manager.snapshotSession(1, foreign, true), undefined, 'a foreign session is ignored');
+  assert.equal(manager.snapshotSession(1, 'unknown', true), undefined);
+  ptys[1].exit({ exitCode: 0 });
+  assert.equal(manager.snapshotSession(1, b, true), undefined, 'an ended session is ignored');
   manager.closeOwner(1);
-  assert.deepEqual(manager.tabsOf(1), { tabs: [], active: 0 });
-  assert.deepEqual(manager.tabsOf(2).tabs.map(tab => tab.pid), [103]);
+  assert.equal(manager.snapshotSession(1, a, true), undefined);
+  assert.equal(manager.snapshotSession(2, foreign, true)?.pid, 102);
 });
 
 test('delivers a distinct integration nonce to each shell before its output', () => {

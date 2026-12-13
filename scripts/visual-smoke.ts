@@ -31,7 +31,7 @@ export async function verifyVisualDesign(application: ElectronApplication, page:
   const sidebar = await page.locator('.sidebar').boundingBox();
   const terminal = await page.locator('[role=tabpanel]:not([hidden]) .terminal-host').boundingBox();
   assert.ok(sidebar && terminal && sidebar.width === 232 && terminal.x > sidebar.width);
-  assert.equal(await page.locator('#tabs').getAttribute('aria-orientation'), 'vertical');
+  assert.equal(await page.locator('#tabs').getAttribute('aria-orientation'), 'horizontal');
   assert.equal(await page.locator('#session-count').textContent(), '1');
   await page.locator('[role=tabpanel]:not([hidden]) .xterm-helper-textarea').focus();
   await page.keyboard.type("clear; pwd; ls; printf '\\033]2;Y-Term visual check\\007'");
@@ -86,7 +86,7 @@ export async function verifyVisualDesign(application: ElectronApplication, page:
   await page.keyboard.type("printf '\\033]2;A very long session title with <markup> and enough text to overflow the sidebar\\007'; read -r yterm_visual_input");
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('[aria-selected=true] .tab-label')?.textContent?.startsWith('A very long session title'));
-  assert.equal(await page.locator('#active-title').textContent(), await page.locator('[aria-selected=true] .tab-label').textContent());
+  assert.equal(await page.locator('#active-title').textContent(), '');
   assert.equal(await page.locator('[aria-selected=true] svg').count(), 1);
   assert.equal(await page.locator('.tab-label markup').count(), 0);
   await resize(640, 400);
@@ -104,7 +104,7 @@ export async function verifyVisualDesign(application: ElectronApplication, page:
     await page.getByRole('button', { name: 'New tab', exact: true }).click();
     await ready();
   }
-  assert.equal(await page.locator('#tabs').evaluate(node => node.scrollHeight > node.clientHeight), true);
+  assert.equal(await page.locator('#tabs').evaluate(node => node.scrollWidth > node.clientWidth), true);
   const version = await page.locator('#app-version').boundingBox();
   assert.ok(version && version.y + version.height <= 400);
   await page.locator('[role=tab]').last().focus();
@@ -119,8 +119,8 @@ export async function verifyVisualDesign(application: ElectronApplication, page:
     await selected.getByRole('button', { name: 'Close tab', exact: true }).click();
   }
   assert.equal(await page.locator('#empty-state').isVisible(), true);
-  assert.equal(await page.locator('#session-count').textContent(), '0');
-  assert.equal(await page.locator('#active-title').textContent(), 'Y-Term');
+  assert.equal(await page.locator('#session-count').textContent(), '1');
+  assert.equal(await page.locator('#active-title').textContent(), '');
   await resize(1200, 760);
   await screenshot('empty-state');
   await page.locator('#empty-new-tab').click();

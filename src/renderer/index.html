@@ -10,18 +10,18 @@
   <script src="./app.js" defer></script>
 </head>
 <body>
-  <aside id="sidebar" class="sidebar" aria-label="Sessions">
+  <aside id="sidebar" class="sidebar" aria-label="Spaces">
     <div id="sidebar-resize" role="separator" tabindex="0" aria-label="Resize sidebar" aria-orientation="vertical" aria-controls="sidebar" title="Drag to resize · Double-click to reset"></div>
     <div class="window-drag-region" aria-hidden="true"></div>
-    <div class="sidebar-heading"><h1>Sessions</h1><span id="session-count">0</span></div>
+    <div class="sidebar-heading"><h1>Spaces</h1><span id="session-count">0</span></div>
     <button id="inbox" title="Agents waiting for you (⌘J)" aria-keyshortcuts="Meta+J">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h4l2 3h4l2-3h4"/><path d="M6 5h12l2 8v6H4v-6Z"/></svg>
       <span class="inbox-label">Inbox</span><span id="inbox-count" hidden></span>
     </button>
-    <div id="tabs" role="tablist" aria-label="Terminal tabs" aria-orientation="vertical"></div>
-    <button id="new-tab" class="sidebar-action" aria-label="New tab" title="New session (⌘T)">
+    <div id="spaces"></div>
+    <button id="new-space" class="sidebar-action" title="New Space (⇧⌘N)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-      <span>New session</span><kbd>⌘T</kbd>
+      <span>New Space</span><kbd>⇧⌘N</kbd>
     </button>
     <div class="sidebar-bottom">
       <div id="app-updates" class="app-updates" aria-label="App version and updates">
@@ -37,9 +37,13 @@
     </div>
   </aside>
   <div class="workspace">
+  <div class="tab-bar">
+    <div id="tabs" role="tablist" aria-orientation="horizontal" aria-label="Terminal tabs"></div>
+    <button id="new-tab" aria-label="New tab" title="New tab (⌘T)">+</button>
+  </div>
   <header class="session-header">
     <span id="active-title">Y-Term</span>
-    <span id="active-directory" title="Starting directory"></span>
+    <span id="active-directory" title="Working directory"></span>
     <span id="inbox-nav" hidden>
       <button id="inbox-previous" aria-label="Previous waiting agent" title="Previous waiting agent">‹</button>
       <button id="inbox-next" aria-label="Next waiting agent" title="Next waiting agent (⌘J)">›</button>
@@ -65,7 +69,7 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 7 5 5-5 5M13 17h6"/></svg>
       <h2>A fresh start.</h2>
       <p>Open a session and make yourself at home.</p>
-      <button id="empty-new-tab">New session <kbd>⌘T</kbd></button>
+      <button id="empty-new-tab">New tab <kbd>⌘T</kbd></button>
     </section>
   </main>
   </div>
@@ -83,7 +87,9 @@
       <label>Shell executable<input name="shell" required placeholder="/bin/zsh"></label>
       <label>Starting directory<input name="cwd" required placeholder="/Users/you"></label>
       <label><input name="shellIntegration" type="checkbox"> Shell integration (zsh)</label>
-      <p>Shell, directory and shell integration changes apply to new tabs. Reopening the app starts fresh shells; live processes are not restored.</p>
+      <label><input name="restoreSpaces" type="checkbox"> Restore Spaces and tabs on launch</label>
+      <label><input name="resumeAgents" type="checkbox"> Resume Claude Code and Codex conversations</label>
+      <p>Restored Spaces start fresh shells when first opened. Other commands and scrollback are not restored.</p>
       <p id="settings-error" role="alert"></p>
       <div class="dialog-actions"><button type="button" id="settings-cancel">Cancel</button><button type="submit">Save</button></div>
     </form>

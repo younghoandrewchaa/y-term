@@ -4,7 +4,10 @@ import type { ElectronApplication, Page } from 'playwright';
 /** Real OSC 7501 output → Inbox queue, header, bar, and keyboard routing. */
 export async function verifyInbox(application: ElectronApplication, page: Page): Promise<void> {
   await application.evaluate(({ ipcMain }) => {
-    const state = { active: '', listener: (_event: unknown, _ids: string[], active: string) => { state.active = active; } };
+    const state = { active: '', listener: (_event: unknown, layout: import('../src/shared/spaces.ts').LiveWorkspace) => {
+        const offset = layout.spaces.slice(0, layout.selected).reduce((n, s) => n + s.tabs.length, 0);
+        state.active = layout.sessionIds?.[offset + layout.spaces[layout.selected].active] ?? '';
+      } };
     (globalThis as any).inboxSmoke = state;
     ipcMain.on('session:layout', state.listener);
   });
@@ -56,7 +59,7 @@ export async function verifyInbox(application: ElectronApplication, page: Page):
     await page.waitForFunction(id => document.querySelector('[role=tabpanel]:not([hidden])')?.getAttribute('aria-labelledby') === id, a.tabId);
     await emit(b.sessionId, 'state=blocked'); await status(b.row, 'blocked');
     await page.waitForFunction(() => document.querySelector('#inbox-count')?.textContent === '2');
-    assert.ok((await title())!.startsWith('Inbox · 1 of 2 · '), await title() ?? '');
+    assert.ok((await title())!.startsWith('Inbox · Default · 1 of 2 · '), await title() ?? '');
     assert.equal(await a.row.getAttribute('data-in-inbox'), 'true');
     assert.equal(await page.locator('[role=tab][aria-selected=true]').count(), 0);
     assert.equal(await page.locator('#inbox-nav').isVisible(), true);
@@ -77,6 +80,7 @@ export async function verifyInbox(application: ElectronApplication, page: Page):
     }
     await application.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0].webContents.send('attention:activate', id), a.tabId);
 
+    await inbox.click();
     // 4. Resolving keeps the agent on screen, and typing still reaches it.
     await emit(a.sessionId, 'state=working'); await status(a.row, 'working');
     await page.waitForFunction(() => document.querySelector('#inbox-bar')?.textContent === 'Back to work · Next ⌘J · 1 waiting');
@@ -93,7 +97,7 @@ export async function verifyInbox(application: ElectronApplication, page: Page):
     // 6. ⌘J moves to the next waiting agent.
     await send('inbox');
     await page.waitForFunction(id => document.querySelector('[role=tabpanel]:not([hidden])')?.getAttribute('aria-labelledby') === id, b.tabId);
-    assert.ok((await title())!.startsWith('Inbox · 1 of 1 · '), await title() ?? '');
+    assert.ok((await title())!.startsWith('Inbox · Default · 1 of 1 · '), await title() ?? '');
     assert.equal(await page.locator('#inbox-bar').isHidden(), true);
 
     // 7. Blocked again while shown: back in the queue, no bar.
@@ -102,7 +106,7 @@ export async function verifyInbox(application: ElectronApplication, page: Page):
     assert.equal(await page.locator('#inbox-bar').textContent(), 'Back to work · No other agents waiting');
     await emit(b.sessionId, 'state=blocked'); await status(b.row, 'blocked');
     await page.locator('#inbox-bar').waitFor({ state: 'hidden' });
-    assert.ok((await title())!.startsWith('Inbox · 1 of 1 · '), await title() ?? '');
+    assert.ok((await title())!.startsWith('Inbox · Default · 1 of 1 · '), await title() ?? '');
 
     // 8. Closing the shown tab from the sidebar falls back to the queue, here empty.
     await b.row.hover(); await b.row.getByRole('button', { name: 'Close tab' }).click();
@@ -110,13 +114,18 @@ export async function verifyInbox(application: ElectronApplication, page: Page):
     assert.equal(await page.locator('#active-directory').textContent(), '');
     assert.equal(await page.locator('#inbox-count').isHidden(), true);
 
-    // 9. A notification for a blocked tab opens the Inbox on it.
+    // 9. A notification for a blocked tab selects that tab.
     await a.row.locator('[role=tab]').click();
     await emit(a.sessionId, 'state=blocked'); await status(a.row, 'blocked');
     await application.evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0].webContents.send('attention:activate', id), a.tabId);
-    await page.waitForFunction(() => document.querySelector('#inbox')?.getAttribute('aria-current') === 'true');
+    await a.row.locator('[aria-selected=true]').waitFor();
+    assert.equal(await inbox.getAttribute('aria-current'), null);
+    await inbox.click();
     assert.equal(await a.row.getAttribute('data-in-inbox'), 'true');
 
+    // Completion is acknowledged only when the actual app window is in the foreground.
+    await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].focus());
+    await page.waitForFunction(async () => document.visibilityState === 'visible' && await window.terminal.getWindowActivity());
     // 10. Go to tab leaves the Inbox.
     await page.locator('#inbox-go').click();
     assert.equal(await a.row.locator('[role=tab]').getAttribute('aria-selected'), 'true');

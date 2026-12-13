@@ -83,7 +83,18 @@ try {
   await publish({ version, status: 'available', latestVersion: '0.2.0' });
   await second.waitForFunction(() => document.getElementById('app-updates')?.dataset.status === 'available');
   assert.equal(await second.locator('#update-status').textContent(), 'Version 0.2.0 available');
-  await second.close();
+  await application.evaluate(({ BrowserWindow, dialog }) => {
+    const window = BrowserWindow.getFocusedWindow()!;
+    const original = dialog.showMessageBoxSync;
+    try {
+      dialog.showMessageBoxSync = () => 0;
+      window.close();
+      if (window.isDestroyed()) throw new Error('Cancel must preserve the window and its Spaces.');
+      dialog.showMessageBoxSync = () => 1;
+      window.close();
+    } finally { dialog.showMessageBoxSync = original; }
+  });
+  await page.waitForFunction(() => document.querySelectorAll('.space').length === 1);
   console.log('PASS: sidebar version, manual check, update notice, click, busy states, retries, both themes and multiple windows; no real downloads.');
 } finally {
   await closeSmokeApplication(application);

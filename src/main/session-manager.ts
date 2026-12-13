@@ -1,3 +1,4 @@
+import { MAX_TABS as MAX_SESSIONS } from '../shared/spaces.ts';
 import { randomUUID } from 'node:crypto';
 import type { AgentProcess, Dimensions, Disposable, PtyProcess, TerminalEvent } from '../shared/terminal-protocol.ts';
 
@@ -5,7 +6,6 @@ const HIGH_WATER = 128 * 1024;
 const LOW_WATER = 32 * 1024;
 const MAX_BUFFER = 1024 * 1024;
 const MAX_INPUT = 256 * 1024;
-const MAX_SESSIONS = 32;
 
 interface Session {
   owner: number;
@@ -32,7 +32,6 @@ export function validateDimensions(cols: number, rows: number): void {
 
 export class SessionManager {
   private sessions = new Map<string, Session>();
-  private layouts = new Map<number, { ids: string[]; active?: string }>();
   private spawn: (size: Dimensions, cwd: string | undefined, nonce: string) => PtyProcess;
   private currentDirectory: (pid: number) => string | undefined;
   private notify: (owner: number, event: TerminalEvent) => void;
@@ -127,29 +126,13 @@ export class SessionManager {
 
   closeOwner(owner: number): void {
     for (const [id, session] of this.sessions) if (session.owner === owner) this.close(owner, id);
-    this.layouts.delete(owner);
   }
 
-  /** Records the renderer's sidebar order; unknown or foreign IDs are ignored. */
-  arrange(owner: number, ids: unknown, active: unknown): void {
-    if (!Array.isArray(ids) || ids.length > MAX_SESSIONS) return;
-    const owned = ids.filter((id): id is string => typeof id === 'string' && this.sessions.get(id)?.owner === owner);
-    this.layouts.set(owner, { ids: owned, ...(typeof active === 'string' && owned.includes(active) ? { active } : {}) });
-  }
-
-  /** Live tabs in sidebar order with fresh directories, for reopening after an update restart. */
-  tabsOf(owner: number): { tabs: { pid: number; cwd?: string; agent?: string }[]; active: number } {
-    const layout = this.layouts.get(owner);
-    const order = [...new Set([...(layout?.ids ?? []), ...this.sessions.keys()])].filter(id => {
-      const session = this.sessions.get(id);
-      return session?.owner === owner && !session.ended;
-    });
-    const tabs = order.map(id => {
-      const { pty, cwd, agent } = this.sessions.get(id)!;
-      const current = this.currentDirectory(pty.pid) ?? cwd;
-      return { pid: pty.pid, ...(current ? { cwd: current } : {}), ...(agent ? { agent } : {}) };
-    });
-    return { tabs, active: Math.max(0, order.indexOf(layout?.active ?? '')) };
+  snapshotSession(owner: number, id: string, fresh: boolean) {
+    const session = this.sessions.get(id);
+    if (!session || session.owner !== owner || session.ended) return;
+    const pid = session.pty.pid;
+    return { pid, cwd: (fresh ? this.currentDirectory(pid) : undefined) ?? session.cwd, agent: session.agent, agentPid: session.agentPid };
   }
 
   get tabCount(): number {

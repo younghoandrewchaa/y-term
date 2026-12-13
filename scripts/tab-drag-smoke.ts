@@ -21,28 +21,28 @@ export async function verifyTabDrag(application: ElectronApplication, page: Page
   assert.equal(ids.length, 3, 'this check assumes three tabs');
   const before = await selected();
 
-  // Lower half of the third tab: the first tab lands after it.
-  await tab(0).dragTo(tab(2), { targetPosition: { x: 40, y: 44 } });
-  assert.deepEqual(await tabIds(), [ids[1], ids[2], ids[0]], 'dragging down must move the tab below its target');
+  // Right half of the third tab: the first tab lands after it.
+  await tab(0).dragTo(tab(2), { targetPosition: { x: 106, y: 20 } });
+  assert.deepEqual(await tabIds(), [ids[1], ids[2], ids[0]], 'dragging right must move the tab below its target');
   assert.equal(await selected(), before, 'moving a tab must not change the selection');
   assert.deepEqual(await numbers(), ['1', '2', '3'], 'the shortcut digits must follow the new order');
   await noDragMarks();
 
-  // Upper half of the first tab: the last tab lands before it.
+  // Left half of the first tab: the last tab lands before it.
   await tab(2).dragTo(tab(0), { targetPosition: { x: 40, y: 8 } });
-  assert.deepEqual(await tabIds(), [ids[0], ids[1], ids[2]], 'dragging up must move the tab above its target');
+  assert.deepEqual(await tabIds(), [ids[0], ids[1], ids[2]], 'dragging left must move the tab above its target');
   await noDragMarks();
 
-  // The drop line sits in the 4px gap between tabs, so releasing there must work too.
+  // The drop line sits in the boundary between tabs, so releasing there must work too.
   const from = (await tab(2).boundingBox())!; const gapBelow = (await tab(1).boundingBox())!;
   await page.mouse.move(from.x + 40, from.y + from.height / 2);
   await page.mouse.down();
   await page.mouse.move(gapBelow.x + 40, gapBelow.y + gapBelow.height / 2, { steps: 5 });
-  await page.mouse.move(gapBelow.x + 40, gapBelow.y - 2, { steps: 3 });
+  await page.mouse.move(gapBelow.x - 2, gapBelow.y + 20, { steps: 3 });
   await page.mouse.up();
   assert.deepEqual(await tabIds(), [ids[0], ids[2], ids[1]], 'dropping in the gap between tabs must move the tab there');
   await noDragMarks();
-  await tab(1).dragTo(tab(2), { targetPosition: { x: 40, y: 44 } });
+  await tab(1).dragTo(tab(2), { targetPosition: { x: 106, y: 20 } });
   assert.deepEqual(await tabIds(), ids);
 
   // A tab dropped on the terminal is not a move and must paste nothing.
