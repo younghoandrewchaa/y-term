@@ -1,3 +1,4 @@
+import { MAX_TABS as MAX_SESSIONS } from '../shared/spaces.ts';
 import { randomUUID } from 'node:crypto';
 import type { AgentProcess, Dimensions, Disposable, PtyProcess, TerminalEvent } from '../shared/terminal-protocol.ts';
 
@@ -5,7 +6,6 @@ const HIGH_WATER = 128 * 1024;
 const LOW_WATER = 32 * 1024;
 const MAX_BUFFER = 1024 * 1024;
 const MAX_INPUT = 256 * 1024;
-const MAX_SESSIONS = 32;
 
 interface Session {
   owner: number;
@@ -128,6 +128,13 @@ export class SessionManager {
   closeOwner(owner: number): void {
     for (const [id, session] of this.sessions) if (session.owner === owner) this.close(owner, id);
     this.layouts.delete(owner);
+  }
+
+  snapshotSession(owner: number, id: string, fresh: boolean) {
+    const session = this.sessions.get(id);
+    if (!session || session.owner !== owner || session.ended) return;
+    const pid = session.pty.pid;
+    return { pid, cwd: (fresh ? this.currentDirectory(pid) : undefined) ?? session.cwd, agent: session.agent, agentPid: session.agentPid };
   }
 
   /** Records the renderer's sidebar order; unknown or foreign IDs are ignored. */

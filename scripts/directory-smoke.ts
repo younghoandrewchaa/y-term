@@ -22,7 +22,7 @@ export async function verifySessionDirectories(page: Page): Promise<void> {
     await page.waitForFunction(() => document.querySelector('[aria-selected=true] .tab-directory')?.textContent === 'project folder');
     assert.equal(await page.locator('[aria-selected=true] .tab-label').textContent(), 'Codex working');
     const titleBox = await page.locator('[aria-selected=true] .tab-label').boundingBox();
-    const directoryBox = await page.locator('[aria-selected=true] .tab-directory').boundingBox();
+    const directoryBox = await page.locator('#active-directory').boundingBox();
     assert.ok(titleBox && directoryBox && directoryBox.y >= titleBox.y + titleBox.height, 'directory must be on a separate line');
     assert.equal(await page.locator('#active-directory').textContent(), await realpath(folder));
 

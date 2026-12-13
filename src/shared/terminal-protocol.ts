@@ -1,3 +1,4 @@
+import type { LiveWorkspace, Workspace } from './spaces.ts';
 import type { AgentResume } from './agent-resume.ts';
 import type { UpdateState } from './update-protocol.ts';
 
@@ -32,14 +33,16 @@ export interface Preferences {
   scrollback: number;
   shell: string;
   shellIntegration: boolean;
+  restoreSpaces?: boolean;
+  resumeAgents?: boolean;
   cwd: string;
   sidebarWidth?: number;
   bounds?: WindowBounds;
 }
-export interface RestoredTab { cwd?: string; resume?: AgentResume }
+export interface RestoredTab { name?: string; cwd?: string; resume?: AgentResume }
 /** Tabs for one window after an update restart, in sidebar order. */
 export interface RestoredTabs { tabs: RestoredTab[]; active: number }
-export type MenuAction = 'new-tab' | 'close-tab' | 'find' | 'settings' | 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'clear' | 'next-tab' | 'previous-tab' | 'toggle-sidebar' | 'inbox'
+export type MenuAction = 'new-space' | 'next-space' | 'previous-space' | `select-space-${number}` | 'new-tab' | 'close-tab' | 'find' | 'settings' | 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'clear' | 'next-tab' | 'previous-tab' | 'toggle-sidebar' | 'inbox'
   | 'select-tab-1' | 'select-tab-2' | 'select-tab-3' | 'select-tab-4' | 'select-tab-5' | 'select-tab-6' | 'select-tab-7' | 'select-tab-8' | 'select-tab-9';
 export interface TerminalAPI {
   getWindowActivity(): Promise<boolean>;
@@ -75,10 +78,10 @@ export interface TerminalAPI {
   setAttentionCount(count: number): void;
   notifyAttention(tab: string, title: string, body: string): void;
   onAttentionActivate(listener: (tab: string) => void): () => void;
-  /** Reports sidebar order so an update restart can reopen tabs in the same order. */
-  setLayout(ids: string[], active?: string): void;
-  /** Returns this window's tabs saved before an update restart, once. */
-  takeRestoredTabs(): Promise<RestoredTabs | undefined>;
+  setLayout(layout: LiveWorkspace): void;
+  takeRestoredTabs(): Promise<Workspace | undefined>;
+  canResume(cwd: string): Promise<boolean>;
+  onStartupChange(listener: (restore: boolean, resume: boolean) => void): () => void;
 }
 
 declare global { interface Window { terminal: TerminalAPI } }

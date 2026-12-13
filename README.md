@@ -19,13 +19,20 @@ npm start
 
 ## Use
 
-Sessions appear in the left sidebar, with Settings at the bottom. The header shows the active shell title and its configured starting directory. Use Up/Down or Home/End while a session button has focus to switch sessions.
+Each window has its own **Spaces** in the sidebar. A Space groups tabs and remembers the last selected tab. Switching keeps shells running. Drag to reorder Spaces or tabs, or drop a tab onto a Space or **New Space** to move it. Double-click a name to edit it. Clear a custom tab name to restore automatic naming. Right-click for more actions, including icon and colour choices. A Space can stay empty. The last Space cannot be deleted. Each window supports up to 32 tabs in total.
 
-Programs that report [OSC 7501 status](https://www.superlogical.com/rex/docs/build/program-status) also show a label beside their sidebar directory: **Working** (busy), **Blocked** (waiting for you, including reported errors), **Done** (finished while you were elsewhere), or **Idle** (not working, or a finish you have viewed). Returning to a finished tab in the foreground changes Done to Idle. Viewing or typing into a Blocked tab does not resolve it; the program must report a new state. Blocked and Done tabs contribute to the Dock badge. Ordinary tabs retain their existing appearance and bell/notification behaviour.
+- ⇧⌘N creates a Space. Enter accepts the name and Escape cancels.
+- ⌥⌘[ / ⌥⌘] cycle Spaces. Hold ⌘⌥ to show numbers and use ⌘⌥1–9 to select by position.
+- Hold ⌘ for tab numbers. ⌘1–8 select by position within the current Space and ⌘9 selects its last tab.
+- ⌘J cycles through blocked agents across the window. **Go to tab** selects the agent’s Space and tab.
+
+By default, Y-Term saves window layouts, Spaces, tabs, names and working directories across quits and updates. Only the selected Space starts shells immediately. The rest start on first visit. Identifiable Claude Code and Codex conversations resume in their original folders when available. Other commands and scrollback are discarded. Settings lets you turn off restoration or just agent resumption. Closing the last window preserves its layout for reopening. Closing one of several windows removes its Spaces after confirmation.
+
+Programs that report [OSC 7501 status](https://www.superlogical.com/rex/docs/build/program-status) show indicators on tabs and Spaces, prioritising Blocked over Done over Working. The four states are **Working** (busy), **Blocked** (waiting for you, including reported errors), **Done** (finished while you were elsewhere), or **Idle** (not working, or a finish you have viewed). Returning to a finished tab in the foreground changes Done to Idle. Viewing or typing into a Blocked tab does not resolve it; the program must report a new state. Blocked and Done tabs contribute to the Dock badge. Ordinary tabs retain their existing appearance and bell/notification behaviour.
 
 Status support requires a reporting program or integration; detecting Claude Code or Codex alone does not enable reports. For example, `printf '\033]7501;state=working:app=my-agent\033\\'` reports Working, and the same sequence with `state=idle` or `state=done` ends the work. A background finish stays Done until viewed. Use `state=clear` to remove status. Y-Term displays the root record; named child records do not replace its label. Status is cleared on full terminal reset, shell exit, or removal of a previously detected agent. Reports and metadata are untrusted text, and never grant permissions or execute commands. No agent configuration is installed automatically.
 
-The bottom of the sidebar shows the installed app version. Signed Apple Silicon releases check the static update manifest through GitHub’s website download URL (without GitHub API requests) for a newer stable release on startup and when a new tab opens, at most once every five minutes. If one is available, click **Update**, then confirm **Update and Restart**. The app downloads the signed update, installs it, and restarts automatically. After the restart, Y-Term reopens your windows and tabs in the same order, each in its last working directory. Tabs running Claude Code or Codex resume that agent's conversation (`claude --resume` or `codex resume`) with its default options. Other running commands end on restart; save your work before confirming. Tabs are restored only after an update, not after a normal quit. Failed checks and downloads offer a retry. Development builds and automated tests do not check or install updates.
+The bottom of the sidebar shows the installed app version. Signed Apple Silicon releases check the static update manifest through GitHub’s website download URL (without GitHub API requests) for a newer stable release on startup and when a new tab opens, at most once every five minutes. If one is available, click **Update**, then confirm **Update and Restart**. The app downloads the signed update, installs it, and restarts automatically. Startup preferences apply to updates too. Save your work before restarting. Failed checks and downloads offer a retry. Development builds and automated tests do not check or install updates.
 
 Drag the sidebar’s right edge to resize it; the app remembers your width across restarts. Double-click the edge to reset it. You can also focus the divider with Tab and use Left/Right to resize, or Home/End for the minimum/maximum width.
 
@@ -35,7 +42,7 @@ New tabs inherit the active shell’s current working directory. The configured 
 - ⌘C and ⌘V copy and paste using the macOS Edit menu. Control-C remains the shell interrupt key. Multiline paste asks for confirmation.
 - Shift+Enter inserts a newline in terminal agents that support modified Enter (CSI u). Enter submits as usual.
 - Drag files or folders from Finder into a terminal to insert their quoted absolute paths. Multiple items become separate arguments followed by a space; press Enter yourself to run the command. Paths containing control characters (including tabs and newlines) are rejected.
-- ⌘B shows or hides the sessions sidebar.
+- ⌘B shows or hides the Spaces sidebar.
 - ⌘F searches the active terminal; Enter and Shift-Enter move between matches; Escape closes search.
 - ⌘+ / ⌘− change font size, ⌘0 resets it, and ⌘K clears the display.
 - ⌘-click or Control-click opens HTTP/HTTPS links in your browser and local file paths in their default macOS app. Relative paths use the terminal session's current directory; quoted paths with spaces and local `file:` hyperlinks are supported.

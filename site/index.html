@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Y-Term — your terminal, augmented</title>
-  <meta name="description" content="Y-Term augments your macOS terminal with icons and one-click commands beside your output: git branch actions, VS Code diff buttons beside changed files, SSH destinations, agent status, an Inbox of agents waiting for you, and clickable links. Follow macOS appearance with the System theme. For Apple Silicon.">
+  <meta name="description" content="Group terminal tabs into Spaces on macOS. Y-Term adds icons and one-click commands beside shell output, agent status across Spaces and a shared Inbox. Built for Apple Silicon.">
   <link rel="icon" href="icon.png">
   <link rel="stylesheet" href="./fonts/font.css">
   <link rel="stylesheet" href="style.css">
@@ -24,7 +24,7 @@
     <section class="hero">
       <img class="hero-icon" src="icon.png" alt="Y-Term icon" width="96" height="96">
       <h1>Your terminal, augmented.</h1>
-      <p class="lede">Y-Term is a native-feeling terminal for Apple Silicon that keeps your real shell and adds to it. Icons and one-click commands appear right beside your output: copy or delete a branch from <code>git branch</code>, open a VS Code diff beside each changed file in <code>git status</code>, and see at a glance which coding agent needs you. The sidebar identifies SSH tabs by destination. Agents waiting for an answer gather in an Inbox, so you can reply to each in turn. Choose System to follow your Mac’s light and dark appearance.</p>
+      <p class="lede">Group your tabs into Spaces and keep your shell running as you switch projects. Y-Term adds icons and one-click commands beside your output. Copy a Git branch, open a VS Code diff or jump to an agent waiting for you in another Space.</p>
       <div class="cta">
         <a class="button primary" href="https://github.com/younghoandrewchaa/y-term/releases/latest">Download for Apple Silicon</a>
         <a class="button" href="https://github.com/younghoandrewchaa/y-term">View source</a>
@@ -34,17 +34,17 @@
       <div class="window" aria-hidden="true">
         <aside class="win-sidebar">
           <div class="lights"><span></span><span></span><span></span></div>
-          <div class="win-heading">Sessions <span>5</span></div>
+          <div class="win-heading">Spaces <span>3</span></div>
           <div class="win-inbox"><svg viewBox="0 0 24 24"><path d="M4 13h4l2 3h4l2-3h4"/><path d="M6 5h12l2 8v6H4v-6Z"/></svg><span>Inbox</span><b>1</b></div>
-          <div class="win-tab agent" data-status="blocked"><svg viewBox="0 0 24 24"><path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7Z"/><path d="M19 16v4M17 18h4"/></svg><span class="win-tab-text">Codex<small>api<b>Blocked</b></small></span></div>
-          <div class="win-tab agent" data-status="done"><svg viewBox="0 0 24 24"><path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7Z"/><path d="M19 16v4M17 18h4"/></svg><span class="win-tab-text">Claude Code<small>site<b>Done</b></small></span></div>
-          <div class="win-tab agent" data-status="working"><svg viewBox="0 0 24 24"><path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7Z"/><path d="M19 16v4M17 18h4"/></svg><span class="win-tab-text">Claude Code<small>y-term<b>Working</b></small></span></div>
-          <div class="win-tab active"><svg viewBox="0 0 24 24"><path d="m5 7 5 5-5 5M13 17h6"/></svg><span class="win-tab-text">zsh<small>y-term</small></span></div>
-          <div class="win-tab"><svg viewBox="0 0 24 24"><path d="m5 7 5 5-5 5M13 17h6"/></svg><span class="win-tab-text">deploy@build<small>releases</small></span></div>
+          <div class="win-tab active"><svg viewBox="0 0 24 24"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg>Y-Term <small><i class="busy"></i>3</small></div>
+          <div class="win-tab agent"><svg viewBox="0 0 24 24"><path d="M12 2L22 12 12 22 2 12Z"/></svg>API <small><i class="blocked"></i>2</small></div>
+          <div class="win-tab"><svg viewBox="0 0 24 24"><path d="M3 5h7l2 3h9v12H3z"/></svg>Website <small><i class="done">✓</i>4</small></div>
+          <div class="win-tab"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New Space <small>⇧⌘N</small></div>
           <div class="win-version">Y-Term 0.2.0</div>
         </aside>
         <div class="win-main">
-          <div class="win-header"><span>zsh · Local</span><span class="muted">~/github/y-term</span></div>
+          <div class="win-tabs"><span class="active"><svg viewBox="0 0 24 24"><path d="m5 7 5 5-5 5M13 17h6"/></svg>zsh <b>×</b></span><span><svg viewBox="0 0 24 24"><path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7Z"/><path d="M19 16v4M17 18h4"/></svg>Claude Code <i class="busy"></i></span><span><svg viewBox="0 0 24 24"><path d="m5 7 5 5-5 5M13 17h6"/></svg>deploy@build</span>＋</div>
+          <div class="win-header"><span class="muted">~/github/y-term</span><span>zsh · Local</span></div>
 <pre class="win-term"><span class="p">~/github/y-term</span> <span class="g">main</span> ❯ git branch
   agent-status <span class="branch-actions"><i class="copied" title="Copied"><svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M5.5 5.5h8v8h-8zM10.5 3V2.5h-8v8H3"/></svg></i><i><svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.6 6.5v4.5M9.4 6.5v4.5"/></svg></i></span>
   <span class="deleted">branch-delete</span>
@@ -69,12 +69,12 @@
           <p>Powered by xterm.js and native pseudoterminals. zsh and bash start as login shells, so launching from Finder picks up your full <code>PATH</code>.</p>
         </article>
         <article>
-          <h3>Tabs that follow you</h3>
-          <p>Sessions live in a resizable sidebar. SSH tabs show the destination and, when the remote shell reports it, the current remote directory. A new tab opens beside the one you opened it from, in that shell's current directory, and closing a tab cleanly terminates its child processes. Drag a tab up or down to put your sessions in the order you want. Hold ⌘ to number your tabs, and press ⌘1–⌘9 to jump to one.</p>
+          <h3>A Space for each project</h3>
+          <p>Pick a Space in the sidebar to see its tabs across the top. Drag a tab onto another Space to move the live shell. Double-click to name tabs and Spaces, or right-click a Space to choose its icon and colour. Each Space remembers your last tab.</p>
         </article>
         <article>
           <h3>An Inbox for your agents</h3>
-          <p>When a coding agent stops to ask you something, it joins the Inbox at the top of the sidebar. Press <kbd>⌘J</kbd> to answer them one by one, oldest first, each in its own live terminal. Your tabs stay where they are.</p>
+          <p>When a coding agent stops to ask you something, it joins the Inbox shared by all Spaces in that window. Press <kbd>⌘J</kbd> to answer them one by one, oldest first, each in its own live terminal. Your tabs stay where they are.</p>
         </article>
         <article>
           <h3>Diffs in VS Code</h3>
@@ -90,11 +90,11 @@
         </article>
         <article>
           <h3>Agent status at a glance</h3>
-          <p>Agents that report <a href="https://www.superlogical.com/rex/docs/build/program-status">OSC 7501 status</a> show <strong>Working</strong>, <strong>Blocked</strong>, <strong>Done</strong>, or <strong>Idle</strong> beside their tab. Blocked and Done tabs add to the Dock badge, so you know which agent needs you, and closing a Working tab asks first so a stray ⌘W never stops an agent mid-task.</p>
+          <p>Agents that report <a href="https://www.superlogical.com/rex/docs/build/program-status">OSC 7501 status</a> show a spinner while working, a dot when blocked and a check when finished in the background. Each Space shows its most urgent status. Blocked and Done tabs add to the Dock badge, so you know which agent needs you, and closing a Working tab asks first so a stray ⌘W never stops an agent mid-task.</p>
         </article>
         <article>
           <h3>Friendly to coding agents</h3>
-          <p>Shift+Enter inserts newlines in agents that support CSI u, and pasted images reach tools that read the clipboard. After an update, Claude Code and Codex tabs resume their conversations.</p>
+          <p>Shift+Enter inserts newlines in agents that support CSI u, and pasted images reach tools that read the clipboard. By default, Y-Term restores Spaces after quitting or updating. Shells start when you visit a Space. Identifiable Claude Code and Codex conversations can resume in their original folders. Other commands stay stopped.</p>
         </article>
         <article>
           <h3>Shell integration</h3>
@@ -123,13 +123,16 @@
       <h2>Keyboard shortcuts</h2>
       <table>
         <tbody>
-          <tr><td><kbd>⌘T</kbd></td><td>New local tab in the current local directory</td></tr>
+          <tr><td><kbd>⇧⌘N</kbd></td><td>Create a Space</td></tr>
+          <tr><td><kbd>⌘⌥1</kbd>–<kbd>⌘⌥9</kbd></td><td>Select a Space by position. Hold ⌘⌥ to see numbers</td></tr>
+          <tr><td><kbd>⌥⌘[</kbd> / <kbd>⌥⌘]</kbd></td><td>Previous / next Space</td></tr>
+          <tr><td><kbd>⌘T</kbd></td><td>New tab in this Space, using its active shell’s local directory</td></tr>
           <tr><td><kbd>⌘W</kbd></td><td>Close tab and end its shell (asks first while an agent is working)</td></tr>
           <tr><td><kbd>⌃Tab</kbd> / <kbd>⇧⌘]</kbd></td><td>Next tab</td></tr>
           <tr><td><kbd>⌃⇧Tab</kbd> / <kbd>⇧⌘[</kbd></td><td>Previous tab</td></tr>
           <tr><td><kbd>⌘1</kbd>–<kbd>⌘9</kbd></td><td>Go to a tab by position (⌘9 is the last tab). Hold <kbd>⌘</kbd> to see the numbers</td></tr>
           <tr><td><kbd>⌘J</kbd></td><td>Open the Inbox, then the next agent waiting for you</td></tr>
-          <tr><td><kbd>↑</kbd> / <kbd>↓</kbd> with a sidebar tab focused</td><td>Go to the previous or next tab from the focused row, including from the Inbox</td></tr>
+          <tr><td><kbd>↑</kbd> / <kbd>↓</kbd> with a Space focused</td><td>Go to the previous or next Space</td></tr>
           <tr><td><kbd>⌘B</kbd></td><td>Show or hide the sidebar</td></tr>
           <tr><td><kbd>⌘↑</kbd> / <kbd>⌘↓</kbd></td><td>Previous or next prompt (zsh with shell integration)</td></tr>
           <tr><td><kbd>⌘F</kbd></td><td>Search the terminal</td></tr>

@@ -9,12 +9,13 @@ import { PreferencesStore, visibleBounds } from './preferences.ts';
 import { SessionManager } from './session-manager.ts';
 import { buildShellLaunch, sessionProcessesAsync, shellCurrentDirectory, shellCurrentDirectoriesAsync, terminatePty, usableDirectory } from './shell.ts';
 import { registerTerminalIpc } from './terminal-ipc.ts';
-import type { MenuAction, RestoredTabs } from '../shared/terminal-protocol.ts';
+import type { MenuAction, RestoredTab } from '../shared/terminal-protocol.ts';
 import { UpdateManager, fetchLatestRelease } from './updates.ts';
 import { GitService } from './git.ts';
 import { VsCodeDiff } from './vscode-diff.ts';
 import { agentSessionOf, processSnapshot } from './agent-sessions.ts';
-import { discardSnapshot, takeSnapshot, writeSnapshot } from './restore.ts';
+import { migrate, type LiveWorkspace, type Workspace } from '../shared/spaces.ts';
+import { saveWorkspace, loadWorkspace, validateWorkspace, discardSnapshot, takeSnapshot, writeSnapshot } from './restore.ts';
 import type { RestoreWindow } from './restore.ts';
 
 // An isolated data directory also makes automated smoke tests non-destructive.
@@ -31,8 +32,68 @@ const git = new GitService();
 const vscode = new VsCodeDiff();
 // Electron drops click handlers of notifications that are garbage collected.
 const notifications = new Set<Notification>();
-// Tabs saved before an update restart, handed to each reopened window once.
-const restores = new Map<number, RestoredTabs>();
+const restores = new Map<number, Workspace>();
+const layouts = new Map<number, LiveWorkspace>();
+let quitting = false;
+let lastClosed: RestoreWindow | undefined;
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+const conversations = new Map<string, { pid: number; cwd: string; resume: RestoredTab['resume'] }>();
+
+function capture(fresh: boolean, exclude?: number): RestoreWindow[] {
+  let processes: string | undefined;
+  const resumeAgents = preferences.get().resumeAgents;
+  const live = new Set<string>();
+  const windows = BrowserWindow.getAllWindows().flatMap(window => {
+    const owner = window.webContents.id;
+    const layout = layouts.get(owner);
+    if (!layout || owner === exclude) return [];
+    const { spaces, selected } = validateWorkspace(layout);
+    let index = 0;
+    for (const space of spaces) for (const tab of space.tabs) {
+      const id = layout.sessionIds?.[index++];
+      if (!resumeAgents) delete tab.resume;
+      if (!id) continue; // Unvisited Spaces still own their saved conversations.
+      const session = manager.snapshotSession(owner, id, fresh);
+      if (session?.cwd) tab.cwd = session.cwd;
+      if (!resumeAgents || !session?.agent || !tab.cwd) continue;
+      live.add(id);
+      const pid = session.agentPid ?? session.pid;
+      const cached = conversations.get(id);
+      if (!fresh && cached?.pid === pid && cached.cwd === tab.cwd) tab.resume = cached.resume;
+      else {
+        processes ??= processSnapshot();
+        tab.resume = processes ? agentSessionOf(session.pid, tab.cwd, processes) : undefined;
+        if (tab.resume) conversations.set(id, { pid, cwd: tab.cwd, resume: tab.resume });
+      }
+    }
+    return [{ bounds: window.getNormalBounds(), spaces, selected }];
+  });
+  for (const id of conversations.keys()) if (!live.has(id)) conversations.delete(id);
+  return windows;
+}
+
+function persist(fresh = false, exclude?: number, captured?: RestoreWindow[]): void {
+  clearTimeout(saveTimer);
+  const directory = app.getPath('userData');
+  try {
+    if (!preferences.get().restoreSpaces) { saveWorkspace(directory); return; }
+    const windows = captured ?? capture(fresh, exclude);
+    if (windows.length) saveWorkspace(directory, { version: app.getVersion(), windows });
+  } catch (error) { console.error('Could not save Spaces:', error); }
+}
+function scheduleSave(): void {
+  if (quitting) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => persist(), 300);
+}
+function layoutChanged(owner: number, value: LiveWorkspace): void {
+  if (quitting) return;
+  const layout = validateWorkspace(value);
+  const sessionIds = value.sessionIds;
+  if (!Array.isArray(sessionIds) || sessionIds.length !== layout.spaces.flatMap(s => s.tabs).length) return;
+  layouts.set(owner, { ...layout, sessionIds });
+  scheduleSave();
+}
 
 function sendAction(action: MenuAction): void {
   BrowserWindow.getFocusedWindow()?.webContents.send('terminal:action', action);
@@ -77,7 +138,13 @@ function createWindow(restore?: RestoreWindow): void {
   };
   window.on('focus', publishActivity).on('blur', publishActivity).on('show', publishActivity)
     .on('hide', publishActivity).on('minimize', publishActivity).on('restore', publishActivity);
-  if (restore) restores.set(owner, { tabs: restore.tabs, active: restore.active });
+  lastClosed = undefined;
+  if (restore) {
+    const layout = validateWorkspace(migrate(restore));
+    restores.set(owner, layout);
+    layouts.set(owner, layout);
+  }
+  window.on('move', scheduleSave).on('resize', scheduleSave);
   const release = () => { manager.closeOwner(owner); attention.clear(owner); git.disposeOwner(owner); restores.delete(owner); };
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', event => event.preventDefault());
@@ -85,7 +152,19 @@ function createWindow(restore?: RestoreWindow): void {
   window.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   window.webContents.session.setPermissionCheckHandler(() => false);
   window.webContents.on('render-process-gone', release);
-  window.on('close', () => {
+  window.on('close', event => {
+    if (!quitting && !updates.isInstalling) {
+      const last = BrowserWindow.getAllWindows().length === 1;
+      if (!last && dialog.showMessageBoxSync(window, {
+        type: 'warning', buttons: ['Cancel', 'Close Window'], defaultId: 0, cancelId: 0,
+        message: 'Remove this window and all its Spaces?', detail: 'All running processes in this window will stop.',
+      }) !== 1) { event.preventDefault(); return; }
+      if (last) {
+        lastClosed = capture(true)[0];
+        persist(false, undefined, lastClosed ? [lastClosed] : []);
+      } else persist(false, owner);
+    }
+    layouts.delete(owner);
     try { preferences.save({ ...preferences.get(), bounds: window.getNormalBounds() }); }
     catch (error) { console.error('Could not save window bounds:', error); }
     release();
@@ -103,6 +182,7 @@ function setMenu(): void {
       { type: 'separator' }, { role: 'services' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' },
     ] },
     { label: 'Shell', submenu: [
+      action('New Space', 'CmdOrCtrl+Shift+N', 'new-space'),
       action('New Tab', 'CmdOrCtrl+T', 'new-tab'),
       { label: 'New Window', accelerator: 'CmdOrCtrl+N', click: () => createWindow() },
       action('Close Tab', 'CmdOrCtrl+W', 'close-tab'),
@@ -113,6 +193,10 @@ function setMenu(): void {
     { label: 'Window', submenu: [
       { role: 'minimize' }, { role: 'zoom' }, { type: 'separator' },
       action('Inbox', 'Cmd+J', 'inbox'),
+      action('Next Space', 'Cmd+Alt+]', 'next-space'),
+      action('Previous Space', 'Cmd+Alt+[', 'previous-space'),
+      ...Array.from({ length: 9 }, (_, i) => action(`Space ${i+1}`, `Cmd+Alt+${i+1}`, `select-space-${i+1}`)),
+      { type: 'separator' },
       action('Next Tab', 'Ctrl+Tab', 'next-tab'),
       action('Previous Tab', 'Ctrl+Shift+Tab', 'previous-tab'),
       { ...action('Next Tab', 'Cmd+Shift+]', 'next-tab'), visible: false, acceleratorWorksWhenHidden: true },
@@ -145,7 +229,7 @@ void app.whenReady().then(() => {
       const options = {
         type: 'warning' as const, buttons: ['Cancel', 'Update and Restart'], defaultId: 1, cancelId: 0,
         title: 'Update Y-Term?', message: 'Download the update and restart Y-Term?',
-        detail: 'When the download finishes, Y-Term restarts and reopens your tabs in their current folders, resuming Claude and Codex sessions. Other running processes will be stopped. Save your work before continuing.',
+        detail: 'Y-Term will restart and stop all running processes. Your startup settings determine which Spaces and agent conversations reopen. Save your work before continuing.',
       };
       const window = BrowserWindow.getFocusedWindow();
       const result = await (window ? dialog.showMessageBox(window, options) : dialog.showMessageBox(options));
@@ -155,19 +239,12 @@ void app.whenReady().then(() => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send('updates:state', state);
     },
     beforeRestart: version => {
-      const processes = processSnapshot();
-      const windows = BrowserWindow.getAllWindows().flatMap(window => {
-        const { tabs, active } = manager.tabsOf(window.webContents.id);
-        return tabs.length ? [{ bounds: window.getNormalBounds(), active, tabs: tabs.map(({ pid, cwd, agent }) => {
-          const resume = agent && cwd && processes ? agentSessionOf(pid, cwd, processes) : undefined;
-          return { ...(cwd ? { cwd } : {}), ...(resume ? { resume } : {}) };
-        }) }] : [];
-      });
+      const windows = preferences.get().restoreSpaces ? capture(true) : [];
       if (windows.length) writeSnapshot(app.getPath('userData'), { version, windows });
     },
     restartFailed: () => discardSnapshot(app.getPath('userData')),
   });
-  registerTerminalIpc(manager, preferences, documentUrl, updates, attention, notifyAttention, git, vscode, restores);
+  registerTerminalIpc(manager, preferences, documentUrl, updates, attention, notifyAttention, git, vscode, restores, layoutChanged, () => persist());
   void updates.check();
   // Schedule after completion so slow lookups never accumulate overlapping polls.
   const refreshDirectories = async () => {
@@ -180,10 +257,12 @@ void app.whenReady().then(() => {
   };
   void refreshDirectories();
   setMenu();
-  const snapshot = takeSnapshot(app.getPath('userData'), app.getVersion());
+  const directory = app.getPath('userData');
+  const update = takeSnapshot(directory, app.getVersion());
+  const snapshot = preferences.get().restoreSpaces ? update ?? loadWorkspace(directory) : undefined;
   if (snapshot?.windows.length) for (const window of snapshot.windows) createWindow(window);
   else createWindow();
-  app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
+  app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(lastClosed); });
 }).catch(error => { dialog.showErrorBox('Y-Term could not start', String(error)); app.quit(); });
 
 app.on('will-quit', () => vscode.dispose());
@@ -205,5 +284,7 @@ app.on('before-quit', event => {
       return;
     }
   }
+  quitting = true;
+  if (preferences && manager) persist(true);
   for (const window of BrowserWindow.getAllWindows()) manager?.closeOwner(window.webContents.id);
 });
