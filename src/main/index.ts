@@ -1,8 +1,9 @@
-import { app, autoUpdater, BrowserWindow, dialog, Menu, net, Notification, screen, webContents } from 'electron';
+import { app, autoUpdater, BrowserWindow, dialog, Menu, nativeTheme, net, Notification, screen, webContents } from 'electron';
 import type { MenuItemConstructorOptions, WebContents } from 'electron';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawn } from 'node-pty';
+import { resolveTheme } from '../shared/terminal-protocol.ts';
 import { AttentionBadge } from './attention.ts';
 import { PreferencesStore, visibleBounds } from './preferences.ts';
 import { SessionManager } from './session-manager.ts';
@@ -61,7 +62,7 @@ function createWindow(restore?: RestoreWindow): void {
   const window = new BrowserWindow({
     ...visibleBounds(restore?.bounds ?? preferences.get().bounds, screen.getAllDisplays().map(d => d.workArea)),
     minWidth: 640, minHeight: 400, title: 'Y-Term',
-    backgroundColor: preferences.get().theme === 'dark' ? '#101216' : '#faf9f6',
+    backgroundColor: resolveTheme(preferences.get().theme, nativeTheme.shouldUseDarkColors) === 'dark' ? '#101216' : '#faf9f6',
     titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 16, y: 17 },
     show: false,
     webPreferences: {

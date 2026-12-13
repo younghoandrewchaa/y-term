@@ -14,6 +14,8 @@ test('recovers from corrupt settings and persists only validated preferences', (
     store.save({ ...store.get(), fontSize: 18, theme: 'light' });
     assert.equal(new PreferencesStore(directory).get().fontSize, 18);
     assert.equal(JSON.parse(readFileSync(join(directory, 'preferences.json'), 'utf8')).theme, 'light');
+    store.save({ ...store.get(), theme: 'system' });
+    assert.equal(new PreferencesStore(directory).get().theme, 'system');
     assert.throws(() => store.save({ ...store.get(), fontSize: -1 }), /font/i);
     assert.equal(store.get().fontSize, 18);
   } finally { rmSync(directory, { recursive: true, force: true }); }

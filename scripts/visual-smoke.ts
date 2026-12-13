@@ -48,6 +48,16 @@ export async function verifyVisualDesign(application: ElectronApplication, page:
   assert.equal(await page.locator('.sidebar').evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(240, 239, 236)');
   assert.equal(await page.locator('.xterm-viewport').last().evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(250, 249, 246)');
   await screenshot('light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+  await openSettings();
+  await page.locator('select[name=theme]').selectOption('system');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark' && !document.querySelector('dialog[open]'));
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
+  assert.equal(await page.locator('.xterm-viewport').last().evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(250, 249, 246)');
+  await page.emulateMedia({ colorScheme: null });
   await openSettings();
   await page.locator('select[name=theme]').selectOption('dark');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
