@@ -6,7 +6,7 @@ import type { Preferences, WindowBounds } from '../shared/terminal-protocol.ts';
 export function defaultPreferences(): Preferences {
   return {
     fontFamily: '"JetBrains Mono", Menlo, Monaco, monospace', fontSize: 14, theme: 'dark', scrollback: 10000,
-    shell: process.env.SHELL && isAbsolute(process.env.SHELL) ? process.env.SHELL : '/bin/zsh', shellIntegration: true, restoreSpaces: true, resumeAgents: true, cwd: homedir(),
+    shell: process.env.SHELL && isAbsolute(process.env.SHELL) ? process.env.SHELL : '/bin/zsh', shellIntegration: true, restoreSpaces: true, resumeAgents: true, usageStatistics: true, cwd: homedir(),
   };
 }
 
@@ -27,8 +27,9 @@ export function validatePreferences(value: unknown): Preferences {
   }
   if (typeof p.shellIntegration !== 'boolean') throw new Error('Shell integration must be on or off.');
   if (typeof p.restoreSpaces !== 'boolean' || typeof p.resumeAgents !== 'boolean') throw new Error('Invalid startup preferences.');
+  if (typeof p.usageStatistics !== 'boolean') throw new Error('Usage statistics must be on or off.');
   const bounds = p.bounds === undefined ? undefined : validateBounds(p.bounds);
-  return { restoreSpaces: p.restoreSpaces, resumeAgents: p.resumeAgents, fontFamily: p.fontFamily, fontSize: p.fontSize, theme: p.theme, scrollback: p.scrollback, shell: p.shell, shellIntegration: p.shellIntegration, cwd: p.cwd, ...(p.sidebarWidth !== undefined ? { sidebarWidth: p.sidebarWidth } : {}), ...(bounds ? { bounds } : {}) };
+  return { restoreSpaces: p.restoreSpaces, resumeAgents: p.resumeAgents, usageStatistics: p.usageStatistics, fontFamily: p.fontFamily, fontSize: p.fontSize, theme: p.theme, scrollback: p.scrollback, shell: p.shell, shellIntegration: p.shellIntegration, cwd: p.cwd, ...(p.sidebarWidth !== undefined ? { sidebarWidth: p.sidebarWidth } : {}), ...(bounds ? { bounds } : {}) };
 }
 
 export function validateBounds(value: unknown): WindowBounds {

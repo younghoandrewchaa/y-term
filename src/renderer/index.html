@@ -90,6 +90,8 @@
       <label><input name="restoreSpaces" type="checkbox"> Restore Spaces and tabs on launch</label>
       <label><input name="resumeAgents" type="checkbox"> Resume Claude Code and Codex conversations</label>
       <p>Restored Spaces start fresh shells when first opened. Other commands and scrollback are not restored.</p>
+      <label><input id="usage-statistics" name="usageStatistics" type="checkbox"> Send anonymous usage statistics</label>
+      <p>Y-Term sends Aptabase a count at launch and once a day while open. Each event includes a timestamp, a temporary session ID, locale, OS name and version, app version, Chromium and SDK names and versions, and a debug flag. No commands, output, paths or persistent IDs.</p>
       <p id="settings-error" role="alert"></p>
       <div class="dialog-actions"><button type="button" id="settings-cancel">Cancel</button><button type="submit">Save</button></div>
     </form>

@@ -52,10 +52,11 @@ export function registerTerminalIpc(manager: SessionManager, preferences: Prefer
     owner(event);
     // Window placement belongs to the main process, not renderer preferences.
     const before = preferences.get();
-    const saved = preferences.save({ ...value, bounds: before.bounds });
-    if (before.restoreSpaces !== saved.restoreSpaces || before.resumeAgents !== saved.resumeAgents) {
-      for (const window of BrowserWindow.getAllWindows()) window.webContents.send('preferences:startup', saved.restoreSpaces, saved.resumeAgents);
-      settingsChanged();
+    const saved = preferences.save({ ...before, ...value, bounds: before.bounds });
+    const startupChanged = before.restoreSpaces !== saved.restoreSpaces || before.resumeAgents !== saved.resumeAgents;
+    if (startupChanged || before.usageStatistics !== saved.usageStatistics) {
+      for (const window of BrowserWindow.getAllWindows()) window.webContents.send('preferences:startup', saved.restoreSpaces, saved.resumeAgents, saved.usageStatistics);
+      if (startupChanged) settingsChanged();
     }
     return saved;
   });

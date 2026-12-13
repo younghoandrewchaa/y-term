@@ -35,6 +35,8 @@ export interface Preferences {
   shellIntegration: boolean;
   restoreSpaces?: boolean;
   resumeAgents?: boolean;
+  /** Anonymous launch and daily counts sent to Aptabase. */
+  usageStatistics?: boolean;
   cwd: string;
   sidebarWidth?: number;
   bounds?: WindowBounds;
@@ -62,7 +64,7 @@ export interface TerminalAPI {
   onEvent(listener: (event: TerminalEvent) => void): () => void;
   onAction(listener: (action: MenuAction) => void): () => void;
   getPreferences(): Promise<Preferences>;
-  savePreferences(value: Preferences): Promise<Preferences>;
+  savePreferences(value: Partial<Preferences>): Promise<Preferences>;
   openLink(url: string): Promise<void>;
   /** Opens a file in its default app. */
   openFile(id: string, path: string): Promise<void>;
@@ -81,7 +83,7 @@ export interface TerminalAPI {
   setLayout(layout: LiveWorkspace): void;
   takeRestoredTabs(): Promise<Workspace | undefined>;
   canResume(cwd: string): Promise<boolean>;
-  onStartupChange(listener: (restore: boolean, resume: boolean) => void): () => void;
+  onStartupChange(listener: (restore: boolean, resume: boolean, usageStatistics: boolean) => void): () => void;
 }
 
 declare global { interface Window { terminal: TerminalAPI } }

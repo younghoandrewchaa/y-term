@@ -701,7 +701,7 @@ function action(command: MenuAction): void {
   }
   else if (command.startsWith('zoom-')) {
     const fontSize = command === 'zoom-reset' ? 14 : Math.max(9, Math.min(36, preferences.fontSize + (command === 'zoom-in' ? 1 : -1)));
-    void window.terminal.savePreferences({ ...preferences, fontSize }).then(saved => { preferences = saved; applyPreferences(); }).catch(report);
+    void window.terminal.savePreferences({ fontSize }).then(saved => { preferences = saved; applyPreferences(); }).catch(report);
   }
 }
 element('new-tab').onclick = () => { void newTab().catch(report); };
@@ -711,7 +711,9 @@ settings.addEventListener('close', () => { active?.view.focus(); if (active) cle
 settingsForm.onsubmit = event => {
   event.preventDefault();
   const values = new FormData(settingsForm);
-  const value = { ...preferences, ...Object.fromEntries(values), fontSize: Number(values.get('fontSize')), scrollback: Number(values.get('scrollback')), restoreSpaces: values.has('restoreSpaces'), resumeAgents: values.has('resumeAgents'), shellIntegration: values.has('shellIntegration') } as Preferences;
+  const value = { ...Object.fromEntries(values), fontSize: Number(values.get('fontSize')), scrollback: Number(values.get('scrollback')), restoreSpaces: values.has('restoreSpaces'), resumeAgents: values.has('resumeAgents'), usageStatistics: values.has('usageStatistics'), shellIntegration: values.has('shellIntegration') } as Partial<Preferences>;
+  // Only an explicit checkbox change may override another window's choice.
+  if (value.usageStatistics === preferences.usageStatistics) delete value.usageStatistics;
   void window.terminal.savePreferences(value).then(saved => {
     preferences = saved; applyPreferences(); settings.close(); report('Settings saved. New tabs use the configured shell, directory and shell integration setting.');
   }).catch(error => { element('settings-error').textContent = String(error); });
@@ -724,8 +726,12 @@ findInput.onkeydown = event => {
 element('find-next').onclick = () => find();
 element('find-previous').onclick = () => find(true);
 element('find-close').onclick = () => { findBar.hidden = true; active?.view.focus(); };
-window.terminal.onStartupChange((restoreSpaces, resumeAgents) => {
-  if (preferences) Object.assign(preferences, { restoreSpaces, resumeAgents });
+window.terminal.onStartupChange((restoreSpaces, resumeAgents, usageStatistics) => {
+  if (!preferences) return;
+  if (settings.open && usageStatistics !== preferences.usageStatistics) {
+    element<HTMLInputElement>('usage-statistics').checked = usageStatistics;
+  }
+  Object.assign(preferences, { restoreSpaces, resumeAgents, usageStatistics });
 });
 window.terminal.onAction(action);
 window.terminal.onAttentionActivate(id => {
@@ -763,7 +769,7 @@ void window.terminal.getPreferences().then(value => {
   });
   attachSidebarResize(element('sidebar'), element('sidebar-resize'), preferences.sidebarWidth, width => {
     preferences.sidebarWidth = width;
-    void window.terminal.savePreferences({ ...preferences }).catch(report);
+    void window.terminal.savePreferences({ sidebarWidth: width }).catch(report);
   });
   applyPreferences();
   // A missing font must not block the terminal, so fall through on failure.
