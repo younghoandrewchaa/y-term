@@ -19,7 +19,7 @@ export function validatePreferences(value: unknown): Preferences {
   const p = { ...defaultPreferences(), ...value } as Preferences;
   if (!integer(p.fontSize, 9, 36)) throw new Error('Font size must be between 9 and 36.');
   if (typeof p.fontFamily !== 'string' || !p.fontFamily.trim() || p.fontFamily.length > 200 || /[\x00-\x1f]/.test(p.fontFamily)) throw new Error('Invalid font family.');
-  if (p.theme !== 'dark' && p.theme !== 'light') throw new Error('Invalid theme.');
+  if (p.theme !== 'dark' && p.theme !== 'light' && p.theme !== 'system') throw new Error('Invalid theme.');
   if (!integer(p.scrollback, 100, 100000)) throw new Error('Scrollback must be between 100 and 100000.');
   if (p.sidebarWidth !== undefined && !integer(p.sidebarWidth, 180, 480)) throw new Error('Sidebar width must be between 180 and 480.');
   for (const key of ['shell', 'cwd'] as const) {

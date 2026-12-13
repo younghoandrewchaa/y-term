@@ -28,7 +28,7 @@ export interface WindowBounds { x: number; y: number; width: number; height: num
 export interface Preferences {
   fontFamily: string;
   fontSize: number;
-  theme: 'dark' | 'light';
+  theme: 'dark' | 'light' | 'system';
   scrollback: number;
   shell: string;
   shellIntegration: boolean;
@@ -82,3 +82,8 @@ export interface TerminalAPI {
 }
 
 declare global { interface Window { terminal: TerminalAPI } }
+
+export function resolveTheme(theme: Preferences['theme'], systemDark: boolean): 'dark' | 'light' {
+  if (theme === 'system') return systemDark ? 'dark' : 'light';
+  return theme;
+}

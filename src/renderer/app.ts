@@ -4,7 +4,7 @@ import { HANGUL_FONT, TerminalView } from './terminal-view.ts';
 import { attachSidebarResize } from './sidebar-resize.ts';
 import type { AttentionSignal } from '../shared/attention.ts';
 import { AGENT_LABELS, resumeCommand } from '../shared/agent-resume.ts';
-import type { MenuAction, Preferences, RestoredTab } from '../shared/terminal-protocol.ts';
+import { resolveTheme, type MenuAction, type Preferences, type RestoredTab } from '../shared/terminal-protocol.ts';
 import type { UpdateState } from '../shared/update-protocol.ts';
 import { agentStatusLabel, closeNeedsConfirmation, reduceAgentStatus } from '../shared/agent-status.ts';
 import type { AgentStatusEvent, AgentStatusState } from '../shared/agent-status.ts';
@@ -284,7 +284,7 @@ async function newTab(restore?: RestoredTab): Promise<Tab | undefined> {
   wrapper.append(button, indicator, close); panels.append(panel);
   // The local shell's title, kept through SSH so it returns when SSH ends.
   let shellTitle = '';
-  const view = new TerminalView(host, preferences, title => {
+  const view = new TerminalView(host, displayPreferences(), title => {
     if (tab.destination) return;
     shellTitle = title;
     label.textContent = title || `Shell ${n}`;
@@ -432,9 +432,15 @@ function cycle(direction: number, from = active): void {
   if (!from && tabs.length) select(tabs[0]);
   else if (from && tabs.length) select(tabs[(tabs.indexOf(from) + direction + tabs.length) % tabs.length]);
 }
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+function displayPreferences() {
+  return { ...preferences, theme: resolveTheme(preferences.theme, systemDark.matches) };
+}
+
 function applyPreferences(): void {
-  document.documentElement.dataset.theme = preferences.theme;
-  for (const tab of tabs) { tab.view.apply(preferences); tab.view.fit(); }
+  const display = displayPreferences();
+  document.documentElement.dataset.theme = display.theme;
+  for (const tab of tabs) { tab.view.apply(display); tab.view.fit(); }
 }
 function openSettings(): void {
   for (const [key, value] of Object.entries(preferences)) {
@@ -530,6 +536,9 @@ async function restoreTabs(): Promise<void> {
 }
 void window.terminal.getPreferences().then(value => {
   preferences = value;
+  systemDark.addEventListener('change', () => {
+    if (preferences.theme === 'system') applyPreferences();
+  });
   attachSidebarResize(element('sidebar'), element('sidebar-resize'), preferences.sidebarWidth, width => {
     preferences.sidebarWidth = width;
     void window.terminal.savePreferences({ ...preferences }).catch(report);
