@@ -308,13 +308,31 @@ window.addEventListener('keydown', event => {
 }, true);
 window.addEventListener('keyup', event => { if (event.key === 'Meta' || event.key === 'Alt') showTabNumbers(false); }, true);
 window.addEventListener('blur', () => showTabNumbers(false));
+function agentIcon(agent: string): SVGSVGElement {
+  const icon = element<HTMLTemplateElement>('agent-icon').content.querySelector('svg')!.cloneNode(true) as SVGSVGElement;
+  const mark = document.getElementById(`mark-${agent}`);
+  if (mark) {
+    const use = document.createElementNS(icon.namespaceURI, 'use');
+    use.setAttribute('href', `#${mark.id}`);
+    icon.replaceChildren(use);
+    icon.classList.add('agent-mark');
+  }
+  const title = document.createElementNS(icon.namespaceURI, 'title');
+  title.textContent = agent === 'Claude' ? 'Claude Code' : agent;
+  icon.prepend(title);
+  icon.setAttribute('aria-label', `${title.textContent} running`);
+  return icon;
+}
+
 function updateHeader(): void {
   const title = active?.label.textContent || 'Y-Term';
   const position = inboxOpen ? inboxPosition(queue(), active) : undefined;
   element('active-title').textContent = !inboxOpen ? '' : position ? `Inbox · ${active?.space.name} · ${position.position} of ${position.count} · ${title}` : 'Inbox';
   element('active-directory').textContent = (active?.destination ? active.remotePath : active?.cwd) || '';
-  element('active-shell').parentElement!.hidden = !active;
-  element('active-shell').textContent = active?.destination ? 'SSH' : active ? `${active.agent ?? active.shell} · Local` : 'Local';
+  const connection = element('active-shell');
+  connection.parentElement!.hidden = !active;
+  connection.textContent = active?.destination ? 'SSH' : active ? `${active.agent ?? active.shell} · Local` : 'Local';
+  if (active?.agent && !active.destination) connection.prepend(agentIcon(active.agent));
   refreshSpaces();
   element('empty-state').hidden = inboxOpen || tabs.length > 0;
 }
@@ -497,8 +515,7 @@ async function newTab(restore?: RestoredTab): Promise<Tab | undefined> {
     tab.agent = agent;
     tab.agentPid = agentPid;
     publishLayout();
-    const icon = element<HTMLTemplateElement>(agent ? 'agent-icon' : 'session-icon').content.cloneNode(true) as DocumentFragment;
-    if (agent) icon.querySelector('svg')?.setAttribute('aria-label', `${agent} running`);
+    const icon = agent ? agentIcon(agent) : element<HTMLTemplateElement>('session-icon').content.cloneNode(true);
     button.querySelector('svg')?.replaceWith(icon);
     if (agent) wrapper.dataset.agent = agent;
     else delete wrapper.dataset.agent;
