@@ -150,6 +150,11 @@ export class SessionManager {
     return session.cwd;
   }
 
+  /** The last known directory of every live tab in every window. */
+  directories(): string[] {
+    return [...this.sessions.values()].filter(session => !session.ended && session.cwd).map(session => session.cwd!);
+  }
+
   /** One batched lookup for every live shell; missing entries keep the previous directory. */
   async refreshDirectories(read: (pids: number[]) => Promise<Map<number, string>>): Promise<void> {
     const live = [...this.sessions].filter(([, session]) => !session.ended);

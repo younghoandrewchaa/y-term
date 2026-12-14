@@ -7,7 +7,7 @@ import type { SessionManager } from './session-manager.ts';
 import { isSafeExternalUrl, isTrustedFrame } from './security.ts';
 import type { UpdateManager } from './updates.ts';
 import { homedir } from 'node:os';
-import { isAbsolute } from 'node:path';
+import { isAbsolute, sep } from 'node:path';
 import { findFileLink, openFileLink } from './file-links.ts';
 import type { GitService } from './git.ts';
 import type { VsCodeDiff } from './vscode-diff.ts';
@@ -102,9 +102,27 @@ export function registerTerminalIpc(manager: SessionManager, preferences: Prefer
     const confirm = async (message: string, detail: string, action: string) => (await dialog.showMessageBox(window, {
       type: 'warning', buttons: ['Cancel', action], defaultId: 0, cancelId: 0, message, detail,
     })).response === 1;
-    if (!await confirm(`Delete branch ${name}?`, `Runs git branch -d in ${root}.`, 'Delete')) return false;
-    if (await git.deleteBranch(ownerId, root, name, false) === 'deleted') return true;
-    if (!await confirm(`Branch ${name} is not fully merged.`, 'Commits that are only on this branch will be lost. Delete it anyway with git branch -D?', 'Force Delete')) return false;
+    const unmerged = () => confirm(`Branch ${name} is not fully merged.`, 'Commits that are only on this branch will be lost. Delete it anyway with git branch -D?', 'Force Delete');
+    const tree = await git.linkedWorktree(ownerId, root, name);
+    if (!tree) {
+      if (!await confirm(`Delete branch ${name}?`, `Runs git branch -d in ${root}.`, 'Delete')) return false;
+      if (await git.deleteBranch(ownerId, root, name, false) === 'deleted') return true;
+      if (!await unmerged()) return false;
+      return await git.deleteBranch(ownerId, root, name, true) === 'deleted';
+    }
+    if (tree.locked) throw new Error(`The worktree at ${tree.path} is locked. Run git worktree unlock to delete it.`);
+    const open = manager.directories().some(cwd => cwd === tree.path || cwd.startsWith(tree.path + sep));
+    if (!await confirm(`Delete branch ${name} and its worktree?`, `Runs git worktree remove ${tree.path}, then git branch -d in ${root}.`
+      + (open ? '\n\nA Y-Term tab is open in this worktree. Its shell will be left in a deleted folder.' : ''), 'Delete')) return false;
+    // Ask every question before removing anything, so cancelling leaves both the worktree and the branch.
+    const changed = await git.worktreeChanged(ownerId, tree);
+    if (changed && !await confirm(`The worktree for ${name} has uncommitted changes.`,
+      `Modified and untracked files in ${tree.path} will be lost. Remove it anyway with git worktree remove --force?`, 'Force Remove')) return false;
+    const merged = await git.branchMerged(ownerId, root, name);
+    if (!merged && !await unmerged()) return false;
+    await git.removeWorktree(ownerId, root, tree, changed);
+    if (await git.deleteBranch(ownerId, root, name, !merged) === 'deleted') return true;
+    if (!await unmerged()) return false;
     return await git.deleteBranch(ownerId, root, name, true) === 'deleted';
   });
   ipcMain.handle('terminal:confirm-close', async (event, agent) => {

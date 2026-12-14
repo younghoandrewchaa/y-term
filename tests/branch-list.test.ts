@@ -20,11 +20,12 @@ test('recognises commands that print a plain branch list', () => {
   }
 });
 
-test('parses only branches that are not checked out', () => {
-  assert.equal(parseBranchLine('  feature/one'), 'feature/one');
-  assert.equal(parseBranchLine('  fix-ü  '), 'fix-ü');
+test('parses branches that are not checked out here', () => {
+  assert.deepEqual(parseBranchLine('  feature/one'), { name: 'feature/one', linked: false });
+  assert.deepEqual(parseBranchLine('  fix-ü  '), { name: 'fix-ü', linked: false });
+  assert.deepEqual(parseBranchLine('+ worktree-branch'), { name: 'worktree-branch', linked: true });
   assert.equal(parseBranchLine('* main'), undefined);
-  assert.equal(parseBranchLine('+ worktree-branch'), undefined);
+  assert.equal(parseBranchLine('+ (HEAD detached at 1234567)'), undefined);
   assert.equal(parseBranchLine('* (HEAD detached at 1234567)'), undefined);
   assert.equal(parseBranchLine('  (no branch)'), undefined);
   assert.equal(parseBranchLine('  two words'), undefined);
@@ -49,7 +50,11 @@ test('finds branch lines in a finished git branch block', async () => {
     assert.equal(finished.length, 1);
     const lines = branchLines(terminal, finished[0]);
     const start = finished[0].output!.line;
-    assert.deepEqual(lines, [{ line: start, name: 'feature', end: 9 }, { line: start + 3, name: '日本', end: 6 }]);
+    assert.deepEqual(lines, [
+      { line: start, name: 'feature', linked: false, end: 9 },
+      { line: start + 2, name: 'linked', linked: true, end: 8 },
+      { line: start + 3, name: '日本', linked: false, end: 6 },
+    ]);
   } finally { terminal.dispose(); }
 });
 

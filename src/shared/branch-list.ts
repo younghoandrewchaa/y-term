@@ -12,9 +12,9 @@ export function isBranchListCommand(command: string | undefined): boolean {
   return (rest[0] === '--merged' || rest[0] === '--no-merged') && rest.length <= 2 && !rest[1]?.startsWith('-');
 }
 
-/** The branch on a `git branch` output line, unless it is checked out here (`*`) or in another worktree (`+`). */
-export function parseBranchLine(text: string): string | undefined {
-  const match = /^  (\S+)$/.exec(text.trimEnd());
-  if (!match || match[1].startsWith('(') || match[1].startsWith('-')) return undefined;
-  return match[1];
+/** The branch on a `git branch` output line, unless it is checked out here (`*`); `linked` marks one checked out in another worktree (`+`). */
+export function parseBranchLine(text: string): { name: string; linked: boolean } | undefined {
+  const match = /^([ +]) (\S+)$/.exec(text.trimEnd());
+  if (!match || match[2].startsWith('(') || match[2].startsWith('-')) return undefined;
+  return { name: match[2], linked: match[1] === '+' };
 }

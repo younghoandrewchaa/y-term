@@ -59,6 +59,7 @@ test('reports directory changes for each live tab and retains the last directory
     { type: 'directory', id: first, cwd: '/work/project' },
     { type: 'directory', id: second, cwd: '/other/folder' },
   ]);
+  assert.deepEqual(manager.directories(), ['/work/project', '/other/folder'], 'directories span every window');
   await manager.refreshDirectories(async pids => new Map(pids.map(pid => [pid, pid === 123 ? '/work/project' : '/other/folder'])));
   assert.equal(events.length, 2, 'unchanged directories do not emit duplicate events');
   await manager.refreshDirectories(async () => new Map());

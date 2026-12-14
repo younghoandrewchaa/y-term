@@ -53,6 +53,7 @@
   agent-status <span class="branch-actions"><i class="copied" title="Copied"><svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M5.5 5.5h8v8h-8zM10.5 3V2.5h-8v8H3"/></svg></i><i><svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.6 6.5v4.5M9.4 6.5v4.5"/></svg></i></span>
   <span class="deleted">branch-delete</span>
   copy-branch-name <span class="branch-actions"><i><svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M5.5 5.5h8v8h-8zM10.5 3V2.5h-8v8H3"/></svg></i><i><svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.6 6.5v4.5M9.4 6.5v4.5"/></svg></i></span>
++ git-worktrees <span class="branch-actions"><i><svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M5.5 5.5h8v8h-8zM10.5 3V2.5h-8v8H3"/></svg></i><i><svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.6 6.5v4.5M9.4 6.5v4.5"/></svg></i></span>
 <span class="g">* main</span>
   shell-integration <span class="branch-actions"><i><svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M5.5 5.5h8v8h-8zM10.5 3V2.5h-8v8H3"/></svg></i><i class="hover"><svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.6 6.5v4.5M9.4 6.5v4.5"/></svg></i></span>
 <span class="p">~/github/y-term</span> <span class="g">main</span> ❯ git status -s
@@ -90,7 +91,7 @@
         </article>
         <article>
           <h3>Copy and delete branches</h3>
-          <p>After <code>git branch</code> in zsh, each local branch gets copy and delete buttons. Copy puts the name on your clipboard; delete confirms first, runs <code>git branch -d</code>, and offers <code>-D</code> only if the branch isn't merged.</p>
+          <p>After <code>git branch</code> in zsh, each local branch gets copy and delete buttons. Copy puts the name on your clipboard; delete confirms first, runs <code>git branch -d</code>, and offers <code>-D</code> only if the branch isn't merged. For a branch checked out in a linked worktree (<code>+</code>), delete removes the worktree too, and asks before discarding uncommitted changes.</p>
         </article>
         <article>
           <h3>Agent logos and status</h3>

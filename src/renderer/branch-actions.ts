@@ -3,7 +3,8 @@ import { isBranchListCommand, parseBranchLine } from '../shared/branch-list.ts';
 import type { BranchList } from '../shared/terminal-protocol.ts';
 import type { CommandBlock } from './shell-integration.ts';
 
-export interface BranchLine { line: number; name: string; end: number }
+/** `linked` marks a branch checked out in another worktree (`+`). */
+export interface BranchLine { line: number; name: string; end: number; linked: boolean }
 
 /** The cell after the last printed character of a buffer line. */
 export function textEnd(line: IBufferLine, cols: number): number {
@@ -27,14 +28,15 @@ export function branchLines(terminal: Pick<Terminal, 'buffer' | 'cols'>, block: 
     const line = buffer.getLine(y);
     // Names that wrap are skipped rather than decorated across rows.
     if (!line || line.isWrapped || buffer.getLine(y + 1)?.isWrapped) continue;
-    const name = parseBranchLine(line.translateToString(true));
-    if (!name) continue;
-    lines.push({ line: y, name, end: textEnd(line, terminal.cols) });
+    const branch = parseBranchLine(line.translateToString(true));
+    if (!branch) continue;
+    lines.push({ line: y, ...branch, end: textEnd(line, terminal.cols) });
   }
   return lines;
 }
 
-/** Adds copy and delete buttons after each branch that Git confirms exists in the tab's repository. */
+/** Adds copy and delete buttons after each branch that Git confirms exists in the tab's repository.
+ * A branch in another worktree gets delete only if that worktree is a linked one, which delete removes too. */
 export async function decorateBranches(terminal: Terminal, block: CommandBlock, list: () => Promise<BranchList | undefined>,
   remove: (root: string, name: string) => Promise<boolean>, status: (message: string) => void): Promise<void> {
   const lines = branchLines(terminal, block).filter(({ end }) => end + 5 <= terminal.cols);
@@ -44,17 +46,18 @@ export async function decorateBranches(terminal: Terminal, block: CommandBlock, 
   const markers = lines.map(({ line }) => terminal.registerMarker(line - cursor));
   let repository: BranchList | undefined;
   try { repository = await list(); } catch (error) { status(String(error)); }
-  lines.forEach(({ name, end }, index) => {
+  lines.forEach(({ name, end, linked }, index) => {
     const marker = markers[index];
     if (!marker || marker.isDisposed) return;
     if (!repository?.names.includes(name)) { marker.dispose(); return; }
-    addButton(terminal, marker, repository.root, name, end, remove, status);
+    const deletion = !linked ? 'branch' : repository.linked.includes(name) ? 'worktree' : undefined;
+    addButton(terminal, marker, repository.root, name, end, deletion, remove, status);
   });
 }
 
-function addButton(terminal: Terminal, marker: IMarker, root: string, name: string, end: number,
+function addButton(terminal: Terminal, marker: IMarker, root: string, name: string, end: number, deletion: 'branch' | 'worktree' | undefined,
   remove: (root: string, name: string) => Promise<boolean>, status: (message: string) => void): void {
-  const button = terminal.registerDecoration({ marker, x: end + 1, width: 4 });
+  const button = terminal.registerDecoration({ marker, x: end + 1, width: deletion ? 4 : 2 });
   if (!button) { marker.dispose(); return; }
   let busy = false;
   button.onRender(element => {
@@ -66,13 +69,7 @@ function addButton(terminal: Terminal, marker: IMarker, root: string, name: stri
     copy.title = `Copy branch ${name}`;
     copy.setAttribute('aria-label', copy.title);
     copy.innerHTML = COPY;
-    const removeButton = document.createElement('button');
-    removeButton.type = 'button';
-    removeButton.className = 'branch-delete';
-    removeButton.title = `Delete branch ${name}`;
-    removeButton.setAttribute('aria-label', removeButton.title);
-    removeButton.innerHTML = TRASH;
-    element.append(copy, removeButton);
+    element.append(copy);
     // Keep the click from starting a text selection.
     element.addEventListener('mousedown', event => { event.preventDefault(); event.stopPropagation(); });
     copy.addEventListener('click', event => {
@@ -87,6 +84,14 @@ function addButton(terminal: Terminal, marker: IMarker, root: string, name: stri
       })
         .catch(error => status(String(error)));
     });
+    if (!deletion) return;
+    const removeButton = document.createElement('button');
+    removeButton.type = 'button';
+    removeButton.className = 'branch-delete';
+    removeButton.title = deletion === 'worktree' ? `Delete branch ${name} and its worktree` : `Delete branch ${name}`;
+    removeButton.setAttribute('aria-label', removeButton.title);
+    removeButton.innerHTML = TRASH;
+    element.append(removeButton);
     removeButton.addEventListener('click', event => {
       event.stopPropagation();
       if (busy) return;

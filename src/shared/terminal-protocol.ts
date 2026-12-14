@@ -24,7 +24,8 @@ export type TerminalEvent =
   | { type: 'agent'; id: string; agent?: string; agentPid?: number }
   | { type: 'exit'; id: string; exitCode: number; signal?: number; error?: string };
 /** A repository's root and local branch names, as Git reports them. */
-export interface BranchList { root: string; names: string[] }
+/** `linked` lists the branches checked out in linked worktrees, which delete removes along with the branch. */
+export interface BranchList { root: string; names: string[]; linked: string[] }
 export interface WindowBounds { x: number; y: number; width: number; height: number }
 export interface Preferences {
   fontFamily: string;
@@ -73,7 +74,7 @@ export interface TerminalAPI {
   /** Local branches of the repository that contains the tab's current directory. */
   listBranches(id: string): Promise<BranchList | undefined>;
   copyBranch(name: string): Promise<void>;
-  /** Asks for confirmation, then deletes the branch; resolves false if the user cancels. */
+  /** Asks for confirmation, then deletes the branch and any linked worktree it is checked out in; resolves false if the user cancels. */
   deleteBranch(root: string, name: string): Promise<boolean>;
   /** Asks before closing a tab whose agent is still working; resolves true to close. */
   confirmCloseTab(agent?: string): Promise<boolean>;
