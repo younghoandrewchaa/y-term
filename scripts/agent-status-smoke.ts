@@ -50,6 +50,23 @@ export async function verifyAgentStatus(application: ElectronApplication, page: 
     const tabId = await tab.locator('[role=tab]').getAttribute('id');
     const agent = page.locator(`.tab:has(#${tabId})`);
     assert.equal(await agent.getAttribute('data-agent-status'), null);
+    // Simulate detection without starting an agent or accessing its account.
+    const detect = (name?: string) => application.evaluate(({ BrowserWindow }, event) => {
+      BrowserWindow.getAllWindows()[0].webContents.send('terminal:event', event);
+    }, { type: 'agent', id, agent: name });
+    for (const name of ['Claude', 'Codex', 'Gemini', 'Aider']) {
+      await detect(name);
+      for (const host of [agent.locator('[role=tab]'), page.locator('#active-shell')]) {
+        const icon = host.locator('svg');
+        await icon.locator('title').waitFor({ state: 'attached' });
+        assert.equal(await icon.locator('title').textContent(), name === 'Claude' ? 'Claude Code' : name);
+        if (name === 'Aider') assert.equal(await icon.locator('use').count(), 0);
+        else assert.equal(await icon.locator('use').getAttribute('href'), `#mark-${name}`);
+      }
+    }
+    await detect();
+    await agent.locator('[role=tab] svg[aria-hidden=true]').waitFor();
+    assert.equal(await page.locator('#active-shell svg').count(), 0);
     // Probe from a real raw-mode program so the response cannot become shell input.
     await page.evaluate(() => {
       (window as any).agentStatusQueryOutput = '';
