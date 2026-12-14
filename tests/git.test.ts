@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, mkdir, writeFile, rm, symlink, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { GitService, parseGitStatus } from '../src/main/git.ts';
+import { GitService, parseGitStatus, parseWorktrees } from '../src/main/git.ts';
 
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' }, stdio: ['ignore', 'pipe', 'pipe'] }).toString();
 async function fixture(t: test.TestContext) {
@@ -112,7 +112,7 @@ test('lists local branches and deletes merged and unmerged ones', async t => {
   git(root, 'branch', 'merged'); git(root, 'checkout', '-qb', 'unmerged');
   await writeFile(join(root, 'file'), 'change\n'); git(root, 'commit', '-qam', 'change'); git(root, 'checkout', '-q', main);
   await mkdir(join(root, 'nested'));
-  assert.deepEqual(await service.branches(1, join(root, 'nested')), { root, names: [main, 'merged', 'unmerged'].sort() });
+  assert.deepEqual(await service.branches(1, join(root, 'nested')), { root, names: [main, 'merged', 'unmerged'].sort(), linked: [] });
   assert.equal(await service.deleteBranch(1, root, 'merged', false), 'deleted');
   assert.equal(await service.deleteBranch(1, root, 'unmerged', false), 'unmerged');
   assert.equal(await service.deleteBranch(1, root, 'unmerged', true), 'deleted');
@@ -123,4 +123,73 @@ test('lists local branches and deletes merged and unmerged ones', async t => {
   const outside = await realpath(await mkdtemp(join(tmpdir(), 'y-term-plain-')));
   t.after(() => rm(outside, { recursive: true, force: true }));
   assert.equal(await service.branches(1, outside), undefined);
+});
+
+test('parses worktrees and marks the first as main', () => {
+  assert.deepEqual(parseWorktrees('worktree /repo\0HEAD 1\0branch refs/heads/main\0\0worktree /w one\0HEAD 2\0branch refs/heads/feat\0locked why\0\0'
+    + 'worktree /gone\0HEAD 3\0detached\0prunable gitdir missing\0\0'), [
+    { path: '/repo', branch: 'main', main: true, locked: false, prunable: false },
+    { path: '/w one', branch: 'feat', main: false, locked: true, prunable: false },
+    { path: '/gone', main: false, locked: false, prunable: true },
+  ]);
+});
+
+test('removes a linked worktree and its branch, checking changes and merges first', async t => {
+  const root = await fixture(t);
+  await writeFile(join(root, 'file'), 'base\n'); git(root, 'add', '.'); git(root, 'commit', '-qm', 'base');
+  const main = git(root, 'branch', '--show-current').trim();
+  const parent = await realpath(await mkdtemp(join(tmpdir(), 'y-term-trees-')));
+  t.after(() => rm(parent, { recursive: true, force: true }));
+  const clean = join(parent, 'clean'), dirty = join(parent, 'dirty'), ahead = join(parent, 'ahead');
+  git(root, 'worktree', 'add', '-qb', 'clean', clean);
+  git(root, 'worktree', 'add', '-qb', 'dirty', dirty);
+  git(root, 'worktree', 'add', '-qb', 'ahead', ahead);
+  await writeFile(join(dirty, 'new'), 'untracked\n');
+  await writeFile(join(ahead, 'file'), 'ahead\n'); git(ahead, 'commit', '-qam', 'ahead');
+
+  assert.deepEqual((await service.branches(1, root))?.linked, ['ahead', 'clean', 'dirty']);
+  // From a linked worktree, the main worktree's branch is not removable and its own is checked out here.
+  assert.deepEqual((await service.branches(1, clean))?.linked, ['ahead', 'dirty']);
+  assert.equal(await service.linkedWorktree(1, clean, main), undefined);
+  assert.equal(await service.linkedWorktree(1, root, main), undefined);
+
+  const cleanTree = (await service.linkedWorktree(1, root, 'clean'))!;
+  assert.equal(cleanTree.path, clean);
+  assert.equal(await service.worktreeChanged(1, cleanTree), false);
+  assert.equal(await service.branchMerged(1, root, 'clean'), true);
+  await writeFile(join(root, '.git', 'info', 'exclude'), '.env\n');
+  await writeFile(join(clean, '.env'), 'local settings');
+  assert.equal(await service.worktreeChanged(1, cleanTree), true);
+  await assert.rejects(service.removeWorktree(1, root, cleanTree, false), /changed/);
+  await rm(join(clean, '.env'));
+  await service.removeWorktree(1, root, cleanTree, false);
+  assert.equal(await service.deleteBranch(1, root, 'clean', false), 'deleted');
+
+  const dirtyTree = (await service.linkedWorktree(1, root, 'dirty'))!;
+  assert.equal(await service.worktreeChanged(1, dirtyTree), true);
+  await assert.rejects(service.removeWorktree(1, root, dirtyTree, false), /changed/);
+  git(dirty, 'switch', '-qc', 'replacement');
+  await assert.rejects(service.removeWorktree(1, root, dirtyTree, true), /changed/);
+  git(dirty, 'switch', '-q', 'dirty');
+  git(root, 'worktree', 'lock', dirty);
+  await assert.rejects(service.removeWorktree(1, root, dirtyTree, true), /changed/);
+  git(root, 'worktree', 'unlock', dirty);
+  await service.removeWorktree(1, root, dirtyTree, true);
+  assert.equal(await service.deleteBranch(1, root, 'dirty', false), 'deleted');
+
+  assert.equal(await service.branchMerged(1, root, 'ahead'), false);
+  git(root, 'branch', 'tracking', 'ahead'); git(root, 'branch', '--set-upstream-to=ahead', 'tracking');
+  assert.equal(await service.branchMerged(1, root, 'tracking'), true, 'merged into its upstream, though not into HEAD');
+
+  const aheadTree = (await service.linkedWorktree(1, root, 'ahead'))!;
+  git(root, 'worktree', 'lock', ahead);
+  assert.equal((await service.linkedWorktree(1, root, 'ahead'))!.locked, true);
+  git(root, 'worktree', 'unlock', ahead);
+  await rm(ahead, { recursive: true });
+  const missing = (await service.linkedWorktree(1, root, 'ahead'))!;
+  assert.equal(missing.prunable, true);
+  assert.equal(await service.worktreeChanged(1, missing), false);
+  await service.removeWorktree(1, root, aheadTree, false);
+  assert.equal(await service.deleteBranch(1, root, 'ahead', true), 'deleted');
+  assert.deepEqual((await service.branches(1, root))?.linked, []);
 });

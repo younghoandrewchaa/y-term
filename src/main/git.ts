@@ -20,6 +20,27 @@ class GitFailure extends Error {
   readonly reason: FailureReason;
   constructor(reason: FailureReason, message: string) { super(message); this.reason = reason; }
 }
+/** A worktree from `git worktree list --porcelain -z`; the first one listed is the main worktree. */
+export interface Worktree { path: string; branch?: string; main: boolean; locked: boolean; prunable: boolean }
+
+export function parseWorktrees(output: string): Worktree[] {
+  const worktrees: Worktree[] = [];
+  let current: Worktree | undefined;
+  // Each attribute ends with NUL, and an empty attribute ends each worktree.
+  for (const field of output.split('\0')) {
+    if (!field) { if (current) worktrees.push(current); current = undefined; continue; }
+    const space = field.indexOf(' ');
+    const key = space < 0 ? field : field.slice(0, space), value = space < 0 ? '' : field.slice(space + 1);
+    if (key === 'worktree') current = { path: value, main: !worktrees.length, locked: false, prunable: false };
+    else if (!current) continue;
+    else if (key === 'branch' && value.startsWith('refs/heads/')) current.branch = value.slice('refs/heads/'.length);
+    else if (key === 'locked') current.locked = true;
+    else if (key === 'prunable') current.prunable = true;
+  }
+  if (current) worktrees.push(current);
+  return worktrees;
+}
+
 /** The version a changed file is compared with: the index for unstaged changes, HEAD for staged-only changes. */
 export interface GitBaseline { label: 'HEAD' | 'Staged'; content: Buffer }
 
@@ -146,14 +167,54 @@ export class GitService {
     return { label: unstaged && staged ? 'Staged' : 'HEAD', content };
   }
 
-  /** The repository root and its local branches, or undefined outside a repository. */
-  async branches(owner: number, cwd: string): Promise<{ root: string; names: string[] } | undefined> {
+  /** The repository root, its local branches, and the branches checked out in linked worktrees, or undefined outside a repository. */
+  async branches(owner: number, cwd: string): Promise<{ root: string; names: string[]; linked: string[] } | undefined> {
     let root: string;
     try { root = utf8.decode(await this.run(owner, cwd, ['rev-parse', '--show-toplevel'], STATUS_LIMIT)).replace(/\n$/, ''); }
     catch (error) { if (error instanceof GitFailure && error.reason === 'not-repository') return undefined; throw error; }
     const output = await this.run(owner, root, ['for-each-ref', '--format=%(refname)', 'refs/heads/'], STATUS_LIMIT);
     const names = utf8.decode(output).split('\n').filter(ref => ref.startsWith('refs/heads/')).map(ref => ref.slice('refs/heads/'.length));
-    return { root, names };
+    const linked = (await this.worktrees(owner, root)).filter(tree => !tree.main && tree.path !== root && tree.branch).map(tree => tree.branch!);
+    return { root, names, linked };
+  }
+
+  private async worktrees(owner: number, root: string): Promise<Worktree[]> {
+    return parseWorktrees(utf8.decode(await this.run(owner, root, ['worktree', 'list', '--porcelain', '-z'], STATUS_LIMIT)));
+  }
+
+  /** The linked worktree, other than `root` itself, that has `name` checked out. */
+  async linkedWorktree(owner: number, root: string, name: string): Promise<Worktree | undefined> {
+    return (await this.worktrees(owner, root)).find(tree => !tree.main && tree.path !== root && tree.branch === name);
+  }
+
+  /** Whether removing the worktree would lose uncommitted, untracked or ignored files; a missing folder has none. */
+  async worktreeChanged(owner: number, tree: Worktree): Promise<boolean> {
+    if (tree.prunable) return false;
+    return (await this.run(owner, tree.path, ['status', '--porcelain=v1', '-z', '--untracked-files=normal', '--ignored=matching'], this.options.statusLimit ?? STATUS_LIMIT)).length > 0;
+  }
+
+  /** Whether `git branch -d` would accept the branch: merged into its upstream, or into HEAD without one. */
+  async branchMerged(owner: number, root: string, name: string): Promise<boolean> {
+    const ref = `refs/heads/${name}`;
+    const merged = async (target: string) => utf8.decode(await this.run(owner, root, ['for-each-ref', `--merged=${target}`, '--format=%(refname)', ref], STATUS_LIMIT))
+      .split('\n').includes(ref);
+    const upstream = utf8.decode(await this.run(owner, root, ['for-each-ref', '--format=%(upstream)', ref], STATUS_LIMIT)).trim();
+    // Like `git branch -d`, fall back to HEAD when the upstream is unset or no longer exists.
+    if (upstream) try { return await merged(upstream); } catch { /* Missing upstream. */ }
+    return await merged('HEAD');
+  }
+
+  /** Removes a linked worktree of the repository at `root`; `force` discards its changes. */
+  async removeWorktree(owner: number, root: string, tree: Worktree, force: boolean): Promise<void> {
+    const current = tree.branch && await this.linkedWorktree(owner, root, tree.branch);
+    if (!current || current.path !== tree.path || current.locked || tree.locked) {
+      throw new Error('Worktree changed. Run git branch again and confirm deletion.');
+    }
+    // Git removes ignored files even without --force. Check again after the dialogs.
+    if (!force && await this.worktreeChanged(owner, current)) {
+      throw new Error('Worktree contents changed. Review the files and retry deletion.');
+    }
+    await this.run(owner, root, ['worktree', 'remove', ...(force ? ['--force'] : []), '--', tree.path], STATUS_LIMIT);
   }
 
   /** Deletes a local branch of the repository at `root`; 'unmerged' means Git refused `-d` and `force` is needed. */

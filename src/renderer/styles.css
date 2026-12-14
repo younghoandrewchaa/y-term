@@ -167,6 +167,7 @@ main { flex: 1; min-height: 0; position: relative; }
 .terminal-host { flex: 1; min-height: 0; overflow: hidden; }
 .terminal-host .xterm { height: 100%; }
 .branch-actions button, .file-actions button { display: inline-flex; vertical-align: top; align-items: center; justify-content: center; width: 50%; height: 100%; padding: 0; border: 0; color: var(--muted); cursor: pointer; border-radius: 4px; }
+.branch-actions button:only-child { width: 100%; }
 .branch-copy:hover { color: var(--bright); background: var(--raised); }
 .branch-actions .branch-copied { color: var(--green); }
 .branch-delete:hover { color: var(--danger); background: var(--raised); }
