@@ -187,10 +187,10 @@ export class GitService {
     return (await this.worktrees(owner, root)).find(tree => !tree.main && tree.path !== root && tree.branch === name);
   }
 
-  /** Whether removing the worktree would lose uncommitted or untracked files; a missing folder has none. */
+  /** Whether removing the worktree would lose uncommitted, untracked or ignored files; a missing folder has none. */
   async worktreeChanged(owner: number, tree: Worktree): Promise<boolean> {
     if (tree.prunable) return false;
-    return (await this.run(owner, tree.path, ['status', '--porcelain=v1', '-z', '--untracked-files=normal'], this.options.statusLimit ?? STATUS_LIMIT)).length > 0;
+    return (await this.run(owner, tree.path, ['status', '--porcelain=v1', '-z', '--untracked-files=normal', '--ignored=matching'], this.options.statusLimit ?? STATUS_LIMIT)).length > 0;
   }
 
   /** Whether `git branch -d` would accept the branch: merged into its upstream, or into HEAD without one. */
@@ -206,6 +206,14 @@ export class GitService {
 
   /** Removes a linked worktree of the repository at `root`; `force` discards its changes. */
   async removeWorktree(owner: number, root: string, tree: Worktree, force: boolean): Promise<void> {
+    const current = tree.branch && await this.linkedWorktree(owner, root, tree.branch);
+    if (!current || current.path !== tree.path || current.locked || tree.locked) {
+      throw new Error('Worktree changed. Run git branch again and confirm deletion.');
+    }
+    // Git removes ignored files even without --force. Check again after the dialogs.
+    if (!force && await this.worktreeChanged(owner, current)) {
+      throw new Error('Worktree contents changed. Review the files and retry deletion.');
+    }
     await this.run(owner, root, ['worktree', 'remove', ...(force ? ['--force'] : []), '--', tree.path], STATUS_LIMIT);
   }
 

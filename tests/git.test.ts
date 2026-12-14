@@ -157,12 +157,23 @@ test('removes a linked worktree and its branch, checking changes and merges firs
   assert.equal(cleanTree.path, clean);
   assert.equal(await service.worktreeChanged(1, cleanTree), false);
   assert.equal(await service.branchMerged(1, root, 'clean'), true);
+  await writeFile(join(root, '.git', 'info', 'exclude'), '.env\n');
+  await writeFile(join(clean, '.env'), 'local settings');
+  assert.equal(await service.worktreeChanged(1, cleanTree), true);
+  await assert.rejects(service.removeWorktree(1, root, cleanTree, false), /changed/);
+  await rm(join(clean, '.env'));
   await service.removeWorktree(1, root, cleanTree, false);
   assert.equal(await service.deleteBranch(1, root, 'clean', false), 'deleted');
 
   const dirtyTree = (await service.linkedWorktree(1, root, 'dirty'))!;
   assert.equal(await service.worktreeChanged(1, dirtyTree), true);
-  await assert.rejects(service.removeWorktree(1, root, dirtyTree, false), /Git failed/);
+  await assert.rejects(service.removeWorktree(1, root, dirtyTree, false), /changed/);
+  git(dirty, 'switch', '-qc', 'replacement');
+  await assert.rejects(service.removeWorktree(1, root, dirtyTree, true), /changed/);
+  git(dirty, 'switch', '-q', 'dirty');
+  git(root, 'worktree', 'lock', dirty);
+  await assert.rejects(service.removeWorktree(1, root, dirtyTree, true), /changed/);
+  git(root, 'worktree', 'unlock', dirty);
   await service.removeWorktree(1, root, dirtyTree, true);
   assert.equal(await service.deleteBranch(1, root, 'dirty', false), 'deleted');
 

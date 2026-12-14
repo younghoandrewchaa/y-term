@@ -116,8 +116,8 @@ export function registerTerminalIpc(manager: SessionManager, preferences: Prefer
       + (open ? '\n\nA Y-Term tab is open in this worktree. Its shell will be left in a deleted folder.' : ''), 'Delete')) return false;
     // Ask every question before removing anything, so cancelling leaves both the worktree and the branch.
     const changed = await git.worktreeChanged(ownerId, tree);
-    if (changed && !await confirm(`The worktree for ${name} has uncommitted changes.`,
-      `Modified and untracked files in ${tree.path} will be lost. Remove it anyway with git worktree remove --force?`, 'Force Remove')) return false;
+    if (changed && !await confirm(`The worktree for ${name} contains local changes or files.`,
+      `Modified, untracked and ignored files in ${tree.path} will be lost. Remove it anyway with git worktree remove --force?`, 'Force Remove')) return false;
     const merged = await git.branchMerged(ownerId, root, name);
     if (!merged && !await unmerged()) return false;
     await git.removeWorktree(ownerId, root, tree, changed);
