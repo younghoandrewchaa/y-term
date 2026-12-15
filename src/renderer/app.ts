@@ -10,7 +10,8 @@ import { resolveTheme, type MenuAction, type Preferences, type RestoredTab } fro
 import type { UpdateState } from '../shared/update-protocol.ts';
 import { agentStatusLabel, closeNeedsConfirmation, reduceAgentStatus } from '../shared/agent-status.ts';
 import type { AgentStatusEvent, AgentStatusState } from '../shared/agent-status.ts';
-import { inboxPosition, inboxQueue, inboxStep } from '../shared/inbox.ts';
+import { attentionQueue, attentionStep, screenState } from '../shared/agents.ts';
+import { attachAgentPanel } from './agent-panel.ts';
 import { detachOpener, insertAfterOpener, moveTab, shortcutTabIndex, tabShortcutDigit } from '../shared/tab-order.ts';
 
 // A file dropped outside a terminal must not navigate away from the app.
@@ -30,7 +31,7 @@ const settings = element<HTMLDialogElement>('settings');
 const settingsForm = element<HTMLFormElement>('settings-form');
 const findBar = element('find-bar');
 const findInput = element<HTMLInputElement>('find-input');
-interface Tab { space: Space; name?: string; button: HTMLButtonElement; label: HTMLElement; wrapper: HTMLElement; panel: HTMLElement; view: TerminalView; cwd: string; destination?: string; remotePath?: string; shell: string; agent?: string; agentPid?: number; attention: boolean; agentStatus: AgentStatusState; statusLabel: HTMLElement; lastStatusNotification: number; opener?: Tab; number: HTMLElement; blockedAt?: number }
+interface Tab { space: Space; name?: string; button: HTMLButtonElement; label: HTMLElement; wrapper: HTMLElement; panel: HTMLElement; view: TerminalView; cwd: string; destination?: string; remotePath?: string; shell: string; agent?: string; agentPid?: number; attention: boolean; agentStatus: AgentStatusState; statusLabel: HTMLElement; lastStatusNotification: number; opener?: Tab; number: HTMLElement; attentionAt?: number; explicit?: boolean; sample?: () => void }
 interface Space extends SpaceInfo {
   tabs: Tab[];
   history: Tab[];
@@ -49,10 +50,11 @@ const totalTabs = () => spaces.reduce((n, space) => n + countTabs(space), 0);
 const spaceList = element('spaces');
 
 function refreshSpaces(): void {
+  refreshAgents();
   element('session-count').textContent = String(spaces.length);
   spaces.forEach((space, index) => {
     const { row } = space;
-    row.setAttribute('aria-current', String(!inboxOpen && current === space));
+    row.setAttribute('aria-current', String(current === space));
     const indicator = row.querySelector<HTMLElement>('.space-status')!;
     const status = highestStatus(space.tabs.map(tab => agentStatusLabel(tab.agentStatus))) ?? (space.tabs.some(tab => tab.attention) ? 'Attention' : undefined);
     indicator.dataset.status = status ?? '';
@@ -144,7 +146,7 @@ function createSpace(moving?: Tab): void {
 function switchSpace(space: Space): void {
   current = space;
   tabs = space.tabs;
-  inboxOpen = false;
+
   if (space.pending.length) {
     // Tabs moved here before the first visit already have running shells. Append
     // them after the saved tabs without starting their sessions a second time.
@@ -172,7 +174,7 @@ function deleteSpace(space: Space): void {
   space.row.remove();
   for (const tab of space.tabs) { tab.panel.remove(); void tab.view.close().catch(report); }
   if (current === space || (active && space.tabs.includes(active))) switchSpace(current === space ? spaces[Math.min(index, spaces.length - 1)] : current);
-  else { renderInbox(); publishLayout(); }
+  else { publishLayout(); }
   publishAttention();
   refreshSpaces();
 }
@@ -200,9 +202,8 @@ element('new-space').ondrop = event => { if (dragged) { event.preventDefault(); 
 let active: Tab | undefined;
 let preferences: Preferences;
 let counter = 0;
-// The Inbox shows `active` without selecting its tab; `blockedAt` orders the queue.
-let inboxOpen = false;
-let blockedSequence = 0;
+let renderPanel: ReturnType<typeof attachAgentPanel> | undefined;
+let attentionSequence = 0;
 let windowActive = false;
 let activityReceived = false;
 window.terminal.onWindowActivity(value => {
@@ -325,58 +326,68 @@ function agentIcon(agent: string): SVGSVGElement {
 }
 
 function updateHeader(): void {
-  const title = active?.label.textContent || 'Y-Term';
-  const position = inboxOpen ? inboxPosition(queue(), active) : undefined;
-  element('active-title').textContent = !inboxOpen ? '' : position ? `Inbox · ${active?.space.name} · ${position.position} of ${position.count} · ${title}` : 'Inbox';
   element('active-directory').textContent = (active?.destination ? active.remotePath : active?.cwd) || '';
   const connection = element('active-shell');
   connection.parentElement!.hidden = !active;
   connection.textContent = active?.destination ? 'SSH' : active ? `${active.agent ?? active.shell} · Local` : 'Local';
   if (active?.agent && !active.destination) connection.prepend(agentIcon(active.agent));
   refreshSpaces();
-  element('empty-state').hidden = inboxOpen || tabs.length > 0;
+  element('empty-state').hidden = tabs.length > 0;
 }
-function queue(): Tab[] { return inboxQueue(allTabs(), tab => tab.blockedAt); }
-function renderInbox(): void {
-  const waiting = queue();
-  const count = element('inbox-count');
-  count.textContent = String(waiting.length);
-  count.hidden = !waiting.length;
-  const inbox = element('inbox');
-  if (inboxOpen) inbox.setAttribute('aria-current', 'true');
-  else inbox.removeAttribute('aria-current');
-  inbox.setAttribute('aria-label', waiting.length ? `Inbox, ${waiting.length} waiting` : 'Inbox');
-  for (const tab of tabs) {
-    // One tab stays reachable with Tab: the selected one, or the first while the Inbox is open.
-    tab.button.tabIndex = (inboxOpen ? tab === tabs[0] : tab === active) ? 0 : -1;
-    if (inboxOpen && tab === active) tab.wrapper.dataset.inInbox = 'true';
-    else delete tab.wrapper.dataset.inInbox;
-  }
-  element('inbox-nav').hidden = !inboxOpen;
-  for (const id of ['inbox-previous', 'inbox-next']) element<HTMLButtonElement>(id).disabled = !waiting.length;
-  element<HTMLButtonElement>('inbox-go').disabled = !active;
-  const bar = element('inbox-bar');
-  // The shown agent went back to work: stay on it, so typing never lands in another agent.
-  bar.hidden = !(inboxOpen && active && !inboxPosition(waiting, active));
-  if (!bar.hidden) bar.textContent = waiting.length ? `Back to work · Next ⌘J · ${waiting.length} waiting` : 'Back to work · No other agents waiting';
-  element('inbox-empty').hidden = !(inboxOpen && !active);
-  updateHeader();
-  // Nothing on screen to interrupt, so a new arrival shows at once.
-  if (inboxOpen && !active && waiting.length) openInbox(waiting[0]);
+function jumpAgent(direction: 1 | -1, waitingOnly = false): void {
+  const candidates = allTabs().filter(tab => !waitingOnly || agentStatusLabel(tab.agentStatus) === 'Waiting');
+  const queue = attentionQueue(candidates, tab => tab.attentionAt);
+  const target = attentionStep(queue, active, direction);
+  if (target) select(target);
 }
-/** Opens the Inbox on `tab`, else on the current tab if it is waiting, else on the oldest waiting agent. */
-function openInbox(tab?: Tab): void {
-  inboxOpen = true;
-  show(tab ?? (active?.blockedAt !== undefined ? active : queue()[0]));
-  // Focus must leave the hidden terminal, or keystrokes would reach an agent nobody can see.
-  if (!active) element(element('sidebar').hidden ? 'inbox-empty' : 'inbox').focus();
+
+const agentNames = new Map(Array.from(document.querySelectorAll('[id^="mark-"]'), mark => {
+  const name = mark.id.slice(5);
+  return [name.toLowerCase(), name] as const;
+}));
+agentNames.set('claude-code', 'Claude');
+agentNames.set('gemini-cli', 'Gemini');
+
+function refreshAgents(): void {
+  renderPanel?.(allTabs().flatMap(tab => {
+    const report = tab.agentStatus.reported;
+    const app = report?.app;
+    const agent = tab.agent ?? (app ? agentNames.get(app.toLowerCase()) ?? app : report && !tab.destination ? 'Agent' : undefined);
+    return agent ? [{ id: tab.button.id, agent, detail: tab.space.name + ' · ' + tab.label.textContent,
+      status: agentStatusLabel(tab.agentStatus), selected: tab === active, select: () => select(tab) }] : [];
+  }));
+}
+
+// Sample only after writes, using the live buffer even when scrolled back.
+function watchAgent(tab: Tab): void {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const terminal = tab.view.terminal;
+  const schedule = () => {
+    if (timer || !tab.agent || tab.explicit || tab.destination) return;
+    timer = setTimeout(() => {
+      timer = undefined;
+      if (!allTabs().includes(tab) || !tab.agent || tab.explicit || tab.destination) return;
+      const buffer = terminal.buffer.active;
+      const lines: string[] = [];
+      for (let y = terminal.rows - 1; y >= 0 && lines.length < 12; y--) {
+        const line = buffer.getLine(buffer.baseY + y)?.translateToString(true);
+        if (line?.trim()) lines.unshift(line);
+      }
+      const state = screenState(tab.agent, lines);
+      if (state !== tab.agentStatus.reported?.state) {
+        updateAgentStatus(tab, state ? { type: 'report', report: { state, id: '' }, viewed: isViewed(tab) } : { type: 'reset' });
+      }
+    }, 200);
+  };
+  tab.sample = schedule;
+  terminal.onWriteParsed(schedule);
 }
 function isViewed(tab: Tab): boolean {
   return active === tab && windowActive && document.visibilityState === 'visible' && !document.querySelector('dialog[open]');
 }
 function hasAttention(tab: Tab): boolean {
   const label = agentStatusLabel(tab.agentStatus);
-  return tab.attention || label === 'Blocked' || label === 'Done';
+  return tab.attention || label === 'Waiting' || label === 'Error' || label === 'Done';
 }
 function publishAttention(): void { window.terminal.setAttentionCount(allTabs().filter(hasAttention).length); }
 function renderTabStatus(tab: Tab): void {
@@ -402,16 +413,15 @@ function updateAgentStatus(tab: Tab, event: AgentStatusEvent): void {
   const label = agentStatusLabel(tab.agentStatus);
   renderTabStatus(tab);
   if (label !== before) {
-    tab.blockedAt = label === 'Blocked' ? ++blockedSequence : undefined;
-    renderInbox();
+    tab.attentionAt = label === 'Waiting' || label === 'Error' ? tab.attentionAt ?? ++attentionSequence : undefined;
   }
-  if (label !== before && (label === 'Blocked' || label === 'Done') && !isViewed(tab)) {
+  if (label !== before && (label === 'Waiting' || label === 'Error' || label === 'Done') && !isViewed(tab)) {
     // A program can report at output speed; keep desktop notifications bounded.
     const now = Date.now();
     if (now - tab.lastStatusNotification < 1000) return;
     tab.lastStatusNotification = now;
     window.terminal.notifyAttention(tab.button.id, tab.label.textContent || 'Y-Term',
-      label === 'Blocked' ? `Waiting for you in ${directoryName(tab.cwd)}` : `Finished in ${directoryName(tab.cwd)}`);
+      label === 'Error' ? 'Agent error' : label === 'Waiting' ? `Waiting for you in ${directoryName(tab.cwd)}` : `Finished in ${directoryName(tab.cwd)}`);
   }
 }
 function publishLayout(): void {
@@ -433,9 +443,10 @@ function publishLayout(): void {
 }
 function needsAttention(tab: Tab, signal: AttentionSignal): void {
   // The user is already looking at it; repeated signals collapse until it is seen.
-  if (!allTabs().includes(tab) || isViewed(tab) || tab.attention) return;
+  if (!allTabs().includes(tab) || isViewed(tab) || hasAttention(tab)) return;
   tab.attention = true;
   renderTabStatus(tab);
+  tab.lastStatusNotification = Date.now();
   window.terminal.notifyAttention(tab.button.id, signal.title || tab.label.textContent || 'Y-Term', signal.body || `Needs your attention in ${directoryName(tab.cwd)}`);
 }
 function clearAttention(tab: Tab): void {
@@ -450,19 +461,20 @@ function select(tab: Tab): void {
     return;
   }
   current.history = [tab, ...current.history.filter(t => t !== tab)];
-  inboxOpen = false;
+
   show(tab);
 }
-/** Shows a tab's panel. In the Inbox no tab is selected: the Inbox row is. */
+
 function show(tab: Tab | undefined): void {
   active = tab;
   if (tab) clearAttention(tab);
   for (const item of allTabs()) {
-    const selected = !inboxOpen && item === tab;
+    const selected = item === tab;
     item.button.setAttribute('aria-selected', String(selected));
     item.panel.hidden = item !== tab;
   }
-  renderInbox();
+  for (const item of tabs) item.button.tabIndex = item === tab ? 0 : -1;
+  updateHeader();
   publishLayout();
   if (!tab) return;
   tab.button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -511,22 +523,40 @@ async function newTab(restore?: RestoredTab): Promise<Tab | undefined> {
     if (!tab.destination) directory.textContent = directoryName(cwd);
     if (active === tab) updateHeader();
   }, (agent, agentPid) => {
-    if (tab.agent && (tab.agent !== agent || tab.agentPid !== agentPid)) updateAgentStatus(tab, { type: 'reset' });
+    if (tab.agent && (tab.agent !== agent || tab.agentPid !== agentPid)) {
+      tab.explicit = false;
+      updateAgentStatus(tab, { type: 'reset' });
+    }
     tab.agent = agent;
     tab.agentPid = agentPid;
+    tab.sample?.();
     publishLayout();
     const icon = agent ? agentIcon(agent) : element<HTMLTemplateElement>('session-icon').content.cloneNode(true);
     button.querySelector('svg')?.replaceWith(icon);
     if (agent) wrapper.dataset.agent = agent;
     else delete wrapper.dataset.agent;
     if (active === tab) updateHeader();
-  }, signal => needsAttention(tab, signal), report => updateAgentStatus(tab, { type: 'report', report, viewed: isViewed(tab) }),
-  () => { if (tab.destination) showRemote(); updateAgentStatus(tab, { type: 'reset' }); }, showRemote);
+  }, signal => needsAttention(tab, signal), report => {
+    if (report.id) return;
+    tab.explicit = report.state !== 'clear';
+    const app = report.app ?? (tab.explicit ? tab.agentStatus.reported?.app : undefined);
+    updateAgentStatus(tab, { type: 'report', report: { ...report, app }, viewed: isViewed(tab) });
+  }, () => {
+    tab.agent = undefined;
+    tab.explicit = true;
+    if (tab.destination) showRemote();
+    updateAgentStatus(tab, { type: 'reset' });
+  }, showRemote);
   function refreshTitle(): void {
     label.textContent = tab.name || tab.destination || shellTitle || `Shell ${n}`;
+    refreshAgents();
     button.title = [label.textContent, tab.remotePath || tab.cwd, agentStatusLabel(tab.agentStatus)].filter(Boolean).join(' · ');
   }
   function showRemote(destination?: string, path?: string): void {
+    if (tab.destination && tab.destination !== destination) {
+      tab.explicit = false;
+      updateAgentStatus(tab, { type: 'reset' });
+    }
     tab.destination = destination;
     tab.remotePath = path;
     refreshTitle();
@@ -536,6 +566,7 @@ async function newTab(restore?: RestoredTab): Promise<Tab | undefined> {
   }
   const tab: Tab = { space: current, name: restore?.name, button, label, wrapper, panel, view, cwd: initialCwd, shell: preferences.shell.split('/').pop() || preferences.shell,
     attention: false, agentStatus: { unseenCompletion: false }, statusLabel, lastStatusNotification: 0, opener: source, number };
+  watchAgent(tab);
   refreshTitle();
   const rename = () => editName(label, label.textContent || '', name => {
     tab.name = name || undefined;
@@ -647,11 +678,7 @@ function closeTab(tab = active): void {
   tab.panel.remove();
   void tab.view.close().catch(report);
   publishAttention();
-  if (inboxOpen) {
-    renumberTabs();
-    if (active === tab) { active = undefined; openInbox(queue()[0]); }
-    else { renderInbox(); publishLayout(); }
-  } else switchSpace(current);
+  switchSpace(current);
 }
 function cycle(direction: number, from = current.history[0]): void {
   if (!from && tabs.length) select(tabs[0]);
@@ -702,9 +729,9 @@ function action(command: MenuAction): void {
   }
   else if (command === 'new-tab') void newTab().catch(report);
   else if (command === 'toggle-sidebar') toggleSidebar();
-  // Closing from the Inbox would end whichever agent happens to be shown.
-  else if (command === 'close-tab') { if (!inboxOpen) void requestCloseTab().catch(report); }
-  else if (command === 'inbox') openInbox(inboxOpen ? inboxStep(queue(), active, 1) : undefined);
+  else if (command === 'close-tab') void requestCloseTab().catch(report);
+  else if (command === 'next-agent') jumpAgent(1);
+  else if (command === 'previous-agent') jumpAgent(-1);
   else if (command === 'settings') openSettings();
   else if (command === 'next-tab') cycle(1);
   else if (command === 'previous-tab') cycle(-1);
@@ -758,10 +785,7 @@ window.terminal.onAttentionActivate(id => {
   if (dialog) dialog.addEventListener('close', () => { if (allTabs().includes(tab)) select(tab); }, { once: true });
   else select(tab);
 });
-element('inbox').onclick = () => openInbox();
-element('inbox-previous').onclick = () => openInbox(inboxStep(queue(), active, -1));
-element('inbox-next').onclick = () => openInbox(inboxStep(queue(), active, 1));
-element('inbox-go').onclick = () => { if (active) select(active); };
+
 window.addEventListener('focus', () => { if (active) clearAttention(active); });
 document.addEventListener('visibilitychange', () => { if (active && isViewed(active)) clearAttention(active); });
 window.addEventListener('beforeunload', () => {
@@ -781,6 +805,10 @@ async function restoreTabs(): Promise<void> {
 }
 void window.terminal.getPreferences().then(value => {
   preferences = value;
+  renderPanel = attachAgentPanel(value.agentPanel, agentPanel => {
+    preferences.agentPanel = agentPanel;
+    void window.terminal.savePreferences({ agentPanel }).catch(report);
+  }, agentIcon, () => jumpAgent(1, true));
   systemDark.addEventListener('change', () => {
     if (preferences.theme === 'system') applyPreferences();
   });

@@ -41,7 +41,10 @@ test('persists sidebar width and accepts settings from before resizing was suppo
   try {
     const store = new PreferencesStore(directory);
     assert.equal(store.get().sidebarWidth, undefined);
-    store.save({ ...store.get(), sidebarWidth: 320 });
+    const agentPanel = { height: 37, collapsed: true, priority: false };
+    store.save({ ...store.get(), sidebarWidth: 320, agentPanel });
+    assert.deepEqual(new PreferencesStore(directory).get().agentPanel, agentPanel);
+    assert.throws(() => validatePreferences({ agentPanel: { ...agentPanel, height: 101 } }), /Agents panel/);
     assert.equal(new PreferencesStore(directory).get().sidebarWidth, 320);
     for (const sidebarWidth of [179, 481, 232.5, '320', null, Infinity]) {
       assert.throws(() => store.save({ ...store.get(), sidebarWidth }), /sidebar/i);

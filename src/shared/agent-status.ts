@@ -59,10 +59,11 @@ export function reduceAgentStatus(state: AgentStatusState, event: AgentStatusEve
   return { reported: event.report, unseenCompletion };
 }
 
-export function agentStatusLabel(state: AgentStatusState): 'Working' | 'Blocked' | 'Done' | 'Idle' | undefined {
+export function agentStatusLabel(state: AgentStatusState): 'Working' | 'Waiting' | 'Error' | 'Done' | 'Idle' | undefined {
   if (!state.reported) return;
   if (state.reported.state === 'working') return 'Working';
-  if (state.reported.state === 'blocked' || state.reported.state === 'error') return 'Blocked';
+  if (state.reported.state === 'blocked') return 'Waiting';
+  if (state.reported.state === 'error') return 'Error';
   return state.unseenCompletion ? 'Done' : 'Idle';
 }
 

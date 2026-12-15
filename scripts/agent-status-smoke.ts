@@ -123,11 +123,11 @@ print('YTERM_7501_QUERY_OK')`;
     assert.equal(await application.evaluate(() => (globalThis as any).agentStatusSmoke.shown.length), 1,
       'duplicate completion reports must not repeat desktop notifications');
     await agent.locator('[role=tab]').click(); await state(agent, 'idle'); await badge('');
-    await emit(id, 'state=done'); await emit(id, 'state=blocked'); await state(agent, 'blocked'); await badge('1');
+    await emit(id, 'state=done'); await emit(id, 'state=blocked'); await state(agent, 'waiting'); await badge('1');
     await command(id, ':');
-    assert.equal(await agent.getAttribute('data-agent-status'), 'blocked');
+    assert.equal(await agent.getAttribute('data-agent-status'), 'waiting');
     await other.locator('[role=tab]').click(); await agent.locator('[role=tab]').click();
-    assert.equal(await agent.getAttribute('data-agent-status'), 'blocked');
+    assert.equal(await agent.getAttribute('data-agent-status'), 'waiting');
     await emit(id, 'state=working'); await state(agent, 'working'); await badge('');
     await emit(id, 'state=done'); await state(agent, 'idle');
     assert.equal(await application.evaluate(() => (globalThis as any).agentStatusSmoke.shown.length), 1,
@@ -150,7 +150,7 @@ print('YTERM_7501_QUERY_OK')`;
 
     // A report split across PTY writes and BEL termination still routes once.
     await command(id, "printf '\\033]7501;state=wor'; sleep 0.1; printf 'king\\007'"); await state(agent, 'working');
-    await emit(id, 'state=error'); await state(agent, 'blocked');
+    await emit(id, 'state=error'); await state(agent, 'error');
     if (process.env.Y_TERM_SCREENSHOTS) {
       await mkdir(process.env.Y_TERM_SCREENSHOTS, { recursive: true });
       await page.screenshot({ path: join(process.env.Y_TERM_SCREENSHOTS, 'agent-status-dark.png') });
@@ -163,7 +163,7 @@ print('YTERM_7501_QUERY_OK')`;
       await page.getByRole('button', { name: 'Save', exact: true }).click();
     }
     const delivered = await application.evaluate(() => (globalThis as any).agentStatusSmoke.shown.length as number);
-    await emit(otherId, 'state=blocked'); await state(other, 'blocked'); await badge('2');
+    await emit(otherId, 'state=blocked'); await state(other, 'waiting'); await badge('2');
     assert.equal(await application.evaluate(() => (globalThis as any).agentStatusSmoke.shown.length), delivered + 1,
       'an unseen block must reach Notification.show even in a focused window');
     await command(otherId, "printf '\\033]777;notify;Reporter;Needs attention\\007'");
@@ -176,7 +176,7 @@ print('YTERM_7501_QUERY_OK')`;
     });
     await state(other, 'idle'); await badge('');
     assert.equal(await other.locator('[role=tab]').getAttribute('aria-selected'), 'true');
-    await emit(otherId, 'state=blocked'); await state(other, 'blocked'); await badge('1');
+    await emit(otherId, 'state=blocked'); await state(other, 'waiting'); await badge('1');
     await other.hover(); await other.getByRole('button', { name: 'Close tab' }).click(); await badge('');
     await emit(id, 'state=working'); await state(agent, 'working');
     // Initial process detection preserves a report; removal clears an established agent.
@@ -184,7 +184,7 @@ print('YTERM_7501_QUERY_OK')`;
       BrowserWindow.getAllWindows()[0].webContents.send('terminal:event', { type: 'agent', id, agent: 'Codex', agentPid: 200 });
     }, id);
     assert.equal(await agent.getAttribute('data-agent-status'), 'working');
-    await emit(id, 'state=blocked'); await state(agent, 'blocked');
+    await emit(id, 'state=blocked'); await state(agent, 'waiting');
     await application.evaluate(({ BrowserWindow }, id) => {
       BrowserWindow.getAllWindows()[0].webContents.send('terminal:event', { type: 'agent', id, agent: 'Codex', agentPid: 300 });
     }, id);

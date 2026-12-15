@@ -28,8 +28,10 @@ export function validatePreferences(value: unknown): Preferences {
   if (typeof p.shellIntegration !== 'boolean') throw new Error('Shell integration must be on or off.');
   if (typeof p.restoreSpaces !== 'boolean' || typeof p.resumeAgents !== 'boolean') throw new Error('Invalid startup preferences.');
   if (typeof p.usageStatistics !== 'boolean') throw new Error('Usage statistics must be on or off.');
+  const panel = p.agentPanel;
+  if (panel !== undefined && (!panel || !integer(panel.height, 15, 85) || typeof panel.collapsed !== 'boolean' || typeof panel.priority !== 'boolean')) throw new Error('Invalid Agents panel settings.');
   const bounds = p.bounds === undefined ? undefined : validateBounds(p.bounds);
-  return { restoreSpaces: p.restoreSpaces, resumeAgents: p.resumeAgents, usageStatistics: p.usageStatistics, fontFamily: p.fontFamily, fontSize: p.fontSize, theme: p.theme, scrollback: p.scrollback, shell: p.shell, shellIntegration: p.shellIntegration, cwd: p.cwd, ...(p.sidebarWidth !== undefined ? { sidebarWidth: p.sidebarWidth } : {}), ...(bounds ? { bounds } : {}) };
+  return { ...(panel && { agentPanel: { height: panel.height, collapsed: panel.collapsed, priority: panel.priority } }), restoreSpaces: p.restoreSpaces, resumeAgents: p.resumeAgents, usageStatistics: p.usageStatistics, fontFamily: p.fontFamily, fontSize: p.fontSize, theme: p.theme, scrollback: p.scrollback, shell: p.shell, shellIntegration: p.shellIntegration, cwd: p.cwd, ...(p.sidebarWidth !== undefined ? { sidebarWidth: p.sidebarWidth } : {}), ...(bounds ? { bounds } : {}) };
 }
 
 export function validateBounds(value: unknown): WindowBounds {

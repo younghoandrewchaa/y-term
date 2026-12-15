@@ -96,11 +96,9 @@ try {
     await review.locator('[role=tab]').click();
     await page.keyboard.type("printf '\\033]7501;state=blocked\\033\\\\'");
     await page.keyboard.press('Enter');
-    await rows.nth(1).locator('[data-status=Blocked]').waitFor({ state: 'attached' });
+    await rows.nth(1).locator('[data-status=Waiting]').waitFor({ state: 'attached' });
     await rows.first().click();
-    await page.locator('#inbox').click();
-    assert.match(await page.locator('#active-title').innerText(), /Client.*Review/);
-    await page.locator('#inbox-go').click();
+    await page.locator('.agent-row').filter({ hasText: 'Client · Review' }).click();
     assert.equal(await rows.nth(1).getAttribute('aria-current'), 'true');
     assert.equal(await review.locator('[role=tab]').getAttribute('aria-selected'), 'true');
     await rows.first().click({ button: 'right' });

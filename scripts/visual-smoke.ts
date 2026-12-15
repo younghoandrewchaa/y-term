@@ -86,7 +86,6 @@ export async function verifyVisualDesign(application: ElectronApplication, page:
   await page.keyboard.type("printf '\\033]2;A very long session title with <markup> and enough text to overflow the sidebar\\007'; read -r yterm_visual_input");
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('[aria-selected=true] .tab-label')?.textContent?.startsWith('A very long session title'));
-  assert.equal(await page.locator('#active-title').textContent(), '');
   assert.equal(await page.locator('[aria-selected=true] svg').count(), 1);
   assert.equal(await page.locator('.tab-label markup').count(), 0);
   await resize(640, 400);
@@ -120,7 +119,6 @@ export async function verifyVisualDesign(application: ElectronApplication, page:
   }
   assert.equal(await page.locator('#empty-state').isVisible(), true);
   assert.equal(await page.locator('#session-count').textContent(), '1');
-  assert.equal(await page.locator('#active-title').textContent(), '');
   await resize(1200, 760);
   await screenshot('empty-state');
   await page.locator('#empty-new-tab').click();
