@@ -1,3 +1,4 @@
+import { attachThemeReports } from './theme-reports.ts';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { SearchAddon } from '@xterm/addon-search';
@@ -38,6 +39,7 @@ export class TerminalView {
   private exited = false;
   private removeFileDrop: () => void;
   private removeImagePaste: () => void;
+  private updateThemeReports: (dark: boolean) => void;
   private host: HTMLElement;
 
   constructor(host: HTMLElement, preferences: Preferences, title: (value: string) => void, status: (message: string) => void, directory: (cwd: string) => void, agent: (name?: string, pid?: number) => void, attention: (signal: AttentionSignal) => void, agentStatus: (report: AgentReport) => void, ended: () => void, remote: (destination?: string, path?: string) => void) {
@@ -63,6 +65,9 @@ export class TerminalView {
       void decorateBranches(this.terminal, block, () => window.terminal.listBranches(id), (root, name) => window.terminal.deleteBranch(root, name), status);
       decorateStatus(this.terminal, block, path => window.terminal.diffFile(id, path), status);
     };
+    this.updateThemeReports = attachThemeReports(this.terminal.parser, data => {
+      if (this.session.id) window.terminal.write(this.session.id, data);
+    });
     this.apply(preferences);
     this.terminal.loadAddon(this.fitAddon);
     this.terminal.loadAddon(this.search);
@@ -214,6 +219,7 @@ export class TerminalView {
         brightBlack: '#6e7480', brightRed: '#c44050', brightGreen: '#278658', brightYellow: '#95691c',
         brightBlue: '#4269c2', brightMagenta: '#9658bb', brightCyan: '#2d8583', brightWhite: '#23262b',
       };
+    this.updateThemeReports(preferences.theme === 'dark');
   }
   async close(): Promise<void> {
     if (this.disposed) return;
