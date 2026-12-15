@@ -44,7 +44,7 @@ test('validate Spaces, their combined tab limit and startup preferences', () => 
 });
 
 test('Space activity prioritises waiting agents and hides idle status', () => {
-  assert.equal(highestStatus(['Done', 'Working', 'Blocked']), 'Blocked');
+  assert.equal(highestStatus(['Done', 'Working', 'Waiting']), 'Waiting');
   assert.equal(highestStatus(['Working', 'Done']), 'Done');
   assert.equal(highestStatus(['Idle', 'Working']), 'Working');
   assert.equal(highestStatus(['Idle', undefined]), undefined);

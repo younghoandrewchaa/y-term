@@ -49,14 +49,14 @@ test('displays lifecycle reports separately from unseen completion', () => {
     assert.equal(agentStatusLabel(seen), 'Idle');
     assert.equal(agentStatusLabel(report('done', false, seen)), 'Idle');
     assert.equal(agentStatusLabel(report('working', false, done)), 'Working');
-    assert.equal(agentStatusLabel(report('blocked', false, done)), 'Blocked');
+    assert.equal(agentStatusLabel(report('blocked', false, done)), 'Waiting');
   }
 });
 
 test('viewing a blocked or errored agent does not resolve its status', () => {
   for (const word of ['blocked', 'error'] as const) {
     const blocked = report(word);
-    assert.equal(agentStatusLabel(reduceAgentStatus(blocked, { type: 'viewed' })), 'Blocked');
+    assert.equal(agentStatusLabel(reduceAgentStatus(blocked, { type: 'viewed' })), word === 'error' ? 'Error' : 'Waiting');
     assert.equal(agentStatusLabel(report('working', true, blocked)), 'Working');
   }
   for (const word of ['blocked', 'error'] as const) {

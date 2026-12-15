@@ -14,15 +14,20 @@
     <div id="sidebar-resize" role="separator" tabindex="0" aria-label="Resize sidebar" aria-orientation="vertical" aria-controls="sidebar" title="Drag to resize · Double-click to reset"></div>
     <div class="window-drag-region" aria-hidden="true"></div>
     <div class="sidebar-heading"><h1>Spaces</h1><span id="session-count">0</span></div>
-    <button id="inbox" title="Agents waiting for you (⌘J)" aria-keyshortcuts="Meta+J">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h4l2 3h4l2-3h4"/><path d="M6 5h12l2 8v6H4v-6Z"/></svg>
-      <span class="inbox-label">Inbox</span><span id="inbox-count" hidden></span>
-    </button>
     <div id="spaces"></div>
     <button id="new-space" class="sidebar-action" title="New Space (⇧⌘N)">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
       <span>New Space</span><kbd>⇧⌘N</kbd>
     </button>
+    <section id="agents" aria-label="Agents" hidden>
+      <div id="agent-divider" role="separator" tabindex="0" aria-label="Resize Agents" title="Drag to resize · Double-click to reset"></div>
+      <div class="agent-heading">
+        <button id="agent-toggle" aria-controls="agent-list" aria-expanded="true">Agents</button>
+        <button id="agent-waiting" title="Next waiting agent" hidden></button>
+        <button id="agent-sort">⇅</button>
+      </div>
+      <div id="agent-list"></div>
+    </section>
     <div class="sidebar-bottom">
       <div id="app-updates" class="app-updates" aria-label="App version and updates">
         <div class="app-version-row">
@@ -42,16 +47,9 @@
     <button id="new-tab" aria-label="New tab" title="New tab (⌘T)">+</button>
   </div>
   <header class="session-header">
-    <span id="active-title">Y-Term</span>
     <span id="active-directory" title="Working directory"></span>
-    <span id="inbox-nav" hidden>
-      <button id="inbox-previous" aria-label="Previous waiting agent" title="Previous waiting agent">‹</button>
-      <button id="inbox-next" aria-label="Next waiting agent" title="Next waiting agent (⌘J)">›</button>
-      <button id="inbox-go">Go to tab</button>
-    </span>
     <span class="session-connection"><span class="connection-dot" aria-hidden="true"></span><span id="active-shell">Local</span></span>
   </header>
-  <div id="inbox-bar" role="status" hidden></div>
   <aside id="find-bar" hidden>
     <input id="find-input" type="search" placeholder="Find in terminal" aria-label="Find in terminal">
     <button id="find-previous" aria-label="Previous match">↑</button>
@@ -61,10 +59,6 @@
   </aside>
   <div id="workspace-content">
   <main id="panels">
-    <section id="inbox-empty" tabindex="-1" hidden>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h4l2 3h4l2-3h4"/><path d="M6 5h12l2 8v6H4v-6Z"/></svg>
-      <h2>No agents waiting</h2>
-    </section>
     <section id="empty-state" hidden>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 7 5 5-5 5M13 17h6"/></svg>
       <h2>A fresh start.</h2>

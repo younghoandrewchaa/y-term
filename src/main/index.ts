@@ -193,7 +193,8 @@ function setMenu(): void {
     { label: 'View', submenu: [action('Toggle Sidebar', 'CmdOrCtrl+B', 'toggle-sidebar'), { type: 'separator' }, action('Increase Font Size', 'CmdOrCtrl+Plus', 'zoom-in'), action('Decrease Font Size', 'CmdOrCtrl+-', 'zoom-out'), action('Reset Font Size', 'CmdOrCtrl+0', 'zoom-reset'), { type: 'separator' }, { role: 'togglefullscreen' }] },
     { label: 'Window', submenu: [
       { role: 'minimize' }, { role: 'zoom' }, { type: 'separator' },
-      action('Inbox', 'Cmd+J', 'inbox'),
+      action('Next Agent Needing Attention', 'Cmd+J', 'next-agent'),
+      action('Previous Agent Needing Attention', 'Cmd+Shift+J', 'previous-agent'),
       action('Next Space', 'Cmd+Alt+]', 'next-space'),
       action('Previous Space', 'Cmd+Alt+[', 'previous-space'),
       ...Array.from({ length: 9 }, (_, i) => action(`Space ${i+1}`, `Cmd+Alt+${i+1}`, `select-space-${i+1}`)),

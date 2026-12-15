@@ -19,7 +19,7 @@ export function migrate(layout: RestoredTabs | Workspace): Workspace {
   return 'spaces' in layout ? layout : { spaces: [{ ...defaultSpace(), tabs: layout.tabs, active: layout.active }], selected: 0 };
 }
 export function highestStatus(labels: (string | undefined)[]) {
-  return ['Blocked', 'Done', 'Working'].find(label => labels.includes(label));
+  return ['Waiting', 'Error', 'Done', 'Working'].find(label => labels.includes(label));
 }
 export function successor<T>(tabs: T[], history: T[], removedIndex: number): T | undefined {
   return history.find(tab => tabs.includes(tab)) ?? tabs[Math.min(removedIndex, tabs.length - 1)];
