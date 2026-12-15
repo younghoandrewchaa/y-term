@@ -117,7 +117,8 @@ test('native no-update response recovers instead of remaining busy', async () =>
   assert.equal(f.manager.getState().status, 'idle'); assert.equal(f.native.installs, 0);
 });
 
-test('saves tabs for the new version just before restarting, without letting failures block it', async () => {
+test('saves tabs for the new version just before restarting, without letting failures block it', async t => {
+  const logged = t.mock.method(console, 'error', () => {});
   for (const fail of [false, true]) {
     const native = new NativeUpdater();
     const calls: string[] = [];
@@ -131,6 +132,7 @@ test('saves tabs for the new version just before restarting, without letting fai
     native.emit('update-downloaded');
     assert.deepEqual(calls, ['save 0.2.0', 'install']);
   }
+  assert.equal(logged.mock.callCount(), 1);
 });
 
 test('discards saved tabs when the restart cannot begin', async () => {
