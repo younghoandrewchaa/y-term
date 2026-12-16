@@ -54,9 +54,22 @@ export async function verifyVisualDesign(application: ElectronApplication, page:
   await page.locator('select[name=theme]').selectOption('system');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark' && !document.querySelector('dialog[open]'));
+  // Replay the fixed RGB backgrounds Codex emits at startup, then change
+  // appearance without asking the shell to redraw the prompt.
+  const panel = page.locator('[role=tabpanel]:not([hidden])');
+  await panel.locator('.xterm-helper-textarea').focus();
+  await page.keyboard.type("printf '\\033[48;2;240;239;236mLIGHT_INPUT\\033[48;2;44;46;49mDARK_INPUT\\033[0m\\n'");
+  await page.keyboard.press('Enter');
+  const promptBackground = (text: string) => panel.locator('.xterm-rows').getByText(text, { exact: true })
+    .evaluate(node => getComputedStyle(node).backgroundColor);
+  assert.equal(await promptBackground('LIGHT_INPUT'), 'rgb(240, 239, 236)');
+  await panel.evaluate(node => node.classList.add('codex'));
+  assert.equal(await promptBackground('LIGHT_INPUT'), 'rgb(44, 46, 49)');
   await page.emulateMedia({ colorScheme: 'light' });
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
   assert.equal(await page.locator('.xterm-viewport').last().evaluate(node => getComputedStyle(node).backgroundColor), 'rgb(250, 249, 246)');
+  assert.equal(await promptBackground('DARK_INPUT'), 'rgb(240, 239, 236)');
+  await panel.evaluate(node => node.classList.remove('codex'));
   await page.emulateMedia({ colorScheme: null });
   await openSettings();
   await page.locator('select[name=theme]').selectOption('dark');

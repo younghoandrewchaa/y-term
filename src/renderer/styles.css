@@ -153,6 +153,23 @@ main { flex: 1; min-height: 0; position: relative; }
 .terminal-panel { height: 100%; padding: 18px 20px 8px; display: flex; flex-direction: column; }
 .terminal-host { flex: 1; min-height: 0; overflow: hidden; }
 .terminal-host .xterm { height: 100%; }
+
+/* Codex caches startup RGB colours. Match only its opposite-theme composer
+   and submitted prompts. xterm serializes hex as rgb() when adjusting spacing. */
+:root[data-theme=dark] .codex .xterm-rows span:not(.xterm-cursor):is(
+  [style*="background-color:#f0efec"], [style*="background-color: rgb(240, 239, 236)"],
+  [style*="background-color:#f5f4f1"], [style*="background-color: rgb(245, 244, 241)"]
+) {
+  background-color: #2c2e31 !important;
+  color: #dcdfe5 !important;
+}
+:root[data-theme=light] .codex .xterm-rows span:not(.xterm-cursor):is(
+  [style*="background-color:#2c2e31"], [style*="background-color: rgb(44, 46, 49)"],
+  [style*="background-color:#1e2024"], [style*="background-color: rgb(30, 32, 36)"]
+) {
+  background-color: #f0efec !important;
+  color: #23262b !important;
+}
 .branch-actions button, .file-actions button { display: inline-flex; vertical-align: top; align-items: center; justify-content: center; width: 50%; height: 100%; padding: 0; border: 0; color: var(--muted); cursor: pointer; border-radius: 4px; }
 .branch-actions button:only-child { width: 100%; }
 .branch-copy:hover { color: var(--bright); background: var(--raised); }
