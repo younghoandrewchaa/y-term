@@ -97,8 +97,12 @@ h3 { font-size: 17px; margin: 0 0 8px; }
 .fine { font-size: 13px; color: var(--muted); }
 
 /* Mock app window */
+.win-body { display: flex; flex: 1; }
+.win-status { display: flex; gap: 16px; align-items: center; background: #6034a1; color: white; padding: 7px 20px; min-height: 32px; font-size: 10px; white-space: nowrap; }
+.win-status strong { font-size: 12px; }
+.win-status span { overflow: hidden; text-overflow: ellipsis; margin-right: auto; }
 .window {
-  display: flex; text-align: left;
+  display: flex; flex-direction: column; text-align: left;
   margin: 56px auto 0; max-width: 900px; min-height: 380px;
   border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
   background: var(--surface);
@@ -126,7 +130,9 @@ h3 { font-size: 17px; margin: 0 0 8px; }
 .win-tabs b { margin-left: auto; font-size: 17px; font-weight: 400; }
 .win-tabs svg { color: var(--muted); }
 .win-tabs span svg.agent-mark { color: var(--bright); fill: currentColor; stroke: none; }
-.win-tabs .active svg { color: var(--accent); }
+.win-tabs .ssh { --ssh: #c4a7ff; background: color-mix(in srgb, var(--ssh) 25%, var(--surface)); }
+@media (prefers-color-scheme: light) { .win-tabs .ssh { --ssh: #6735b5; } }
+.win-tabs .ssh svg { color: var(--ssh); }
 .busy { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--accent); border-right-color: transparent; }
 .waiting { width: 7px; height: 7px; border-radius: 50%; background: var(--attention); }
 .done { color: var(--green); font-style: normal; font-size: 13px; }
