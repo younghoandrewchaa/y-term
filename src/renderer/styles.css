@@ -5,6 +5,7 @@
 @font-face { font-family: "Y-Term Hangul"; font-weight: 700; src: local("AppleSDGothicNeo-Bold"); size-adjust: 120%; unicode-range: U+1100-11FF, U+3130-318F, U+A960-A97F, U+AC00-D7AF, U+D7B0-D7FF; }
 :root {
   color-scheme: dark;
+  --ssh: #c4a7ff;
   font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
   font-size: 13px;
   color: #dcdfe5;
@@ -25,6 +26,7 @@
   --danger: #f28b91;
 }
 :root[data-theme=light] {
+  --ssh: #6735b5;
   color-scheme: light;
   color: #23262b;
   background: #faf9f6;
@@ -110,6 +112,10 @@ kbd { font: inherit; font-size: 11px; color: var(--muted); }
 #active-shell svg { width: 14px; height: 14px; }
 .tab[data-agent] [role=tab] svg, #active-shell svg { color: var(--agent); }
 .tab[data-agent] [role=tab] svg.agent-mark, #active-shell svg.agent-mark { color: var(--bright); fill: currentColor; stroke: none; }
+.tab[data-ssh] { background: color-mix(in srgb, var(--ssh) 13%, var(--sidebar)); }
+.tab[data-ssh]:hover { background: color-mix(in srgb, var(--ssh) 19%, var(--sidebar)); }
+.tab[data-ssh]:has([aria-selected=true]) { background: color-mix(in srgb, var(--ssh) 25%, var(--surface)); }
+.tab[data-ssh] [role=tab] svg { color: var(--ssh); }
 .tab[data-attention] [role=tab] svg { color: var(--attention); }
 /* Brand-coloured marks read --mark-fill (see the sprite in index.html), so attention tints every mark. */
 .tab[data-attention] [role=tab] svg.agent-mark { color: var(--attention); --mark-fill: var(--attention); }
@@ -159,6 +165,8 @@ main { flex: 1; min-height: 0; position: relative; }
 .session-status { display: flex; gap: 12px; padding: 12px 14px; background: var(--raised); border: 1px solid var(--control-border); border-radius: 10px; margin-bottom: 12px; align-items: center; font-size: 12px; }
 .session-status span { flex: 1; overflow-wrap: anywhere; }
 footer { display: flex; align-items: center; gap: 16px; min-height: 32px; padding: 7px 20px; color: var(--muted); border-top: 1px solid var(--border); font-size: 10px; }
+footer:has(#ssh-destination:not([hidden])) { background: #6034a1; color: white; }
+#ssh-destination { flex: 0 0 auto; max-width: 65%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 #message { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .footer-brand { margin-left: auto; flex-shrink: 0; letter-spacing: .03em; }
 #empty-state { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; }

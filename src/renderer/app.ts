@@ -327,6 +327,11 @@ function agentIcon(agent: string): SVGSVGElement {
 
 function updateHeader(): void {
   element('active-directory').textContent = (active?.destination ? active.remotePath : active?.cwd) || '';
+  const destination = active?.destination;
+  const ssh = element('ssh-destination');
+  ssh.hidden = !destination;
+  ssh.textContent = destination && destination !== 'SSH' ? `SSH · ${destination}` : destination ?? '';
+  ssh.title = ssh.textContent;
   const connection = element('active-shell');
   connection.parentElement!.hidden = !active;
   connection.textContent = active?.destination ? 'SSH' : active ? `${active.agent ?? active.shell} · Local` : 'Local';
@@ -531,8 +536,7 @@ async function newTab(restore?: RestoredTab): Promise<Tab | undefined> {
     tab.agentPid = agentPid;
     tab.sample?.();
     publishLayout();
-    const icon = agent ? agentIcon(agent) : element<HTMLTemplateElement>('session-icon').content.cloneNode(true);
-    button.querySelector('svg')?.replaceWith(icon);
+    if (!tab.destination) refreshIcon();
     if (agent) wrapper.dataset.agent = agent;
     else delete wrapper.dataset.agent;
     if (active === tab) updateHeader();
@@ -547,6 +551,11 @@ async function newTab(restore?: RestoredTab): Promise<Tab | undefined> {
     if (tab.destination) showRemote();
     updateAgentStatus(tab, { type: 'reset' });
   }, showRemote);
+  function refreshIcon(): void {
+    const template = tab.destination ? 'ssh-icon' : 'session-icon';
+    const icon = !tab.destination && tab.agent ? agentIcon(tab.agent) : element<HTMLTemplateElement>(template).content.cloneNode(true);
+    button.querySelector('svg')?.replaceWith(icon);
+  }
   function refreshTitle(): void {
     label.textContent = tab.name || tab.destination || shellTitle || `Shell ${n}`;
     refreshAgents();
@@ -557,7 +566,12 @@ async function newTab(restore?: RestoredTab): Promise<Tab | undefined> {
       tab.explicit = false;
       updateAgentStatus(tab, { type: 'reset' });
     }
+    const changed = !!tab.destination !== !!destination;
     tab.destination = destination;
+    if (changed) {
+      wrapper.toggleAttribute('data-ssh', !!destination);
+      refreshIcon();
+    }
     tab.remotePath = path;
     refreshTitle();
     directory.textContent = destination ? (path ? directoryName(path) : 'SSH') : directoryName(tab.cwd);
