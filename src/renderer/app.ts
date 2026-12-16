@@ -533,6 +533,7 @@ async function newTab(restore?: RestoredTab): Promise<Tab | undefined> {
       updateAgentStatus(tab, { type: 'reset' });
     }
     tab.agent = agent;
+    panel.classList.toggle('codex', agent === 'Codex');
     tab.agentPid = agentPid;
     tab.sample?.();
     publishLayout();
@@ -547,6 +548,7 @@ async function newTab(restore?: RestoredTab): Promise<Tab | undefined> {
     updateAgentStatus(tab, { type: 'report', report: { ...report, app }, viewed: isViewed(tab) });
   }, () => {
     tab.agent = undefined;
+    panel.classList.remove('codex');
     tab.explicit = true;
     if (tab.destination) showRemote();
     updateAgentStatus(tab, { type: 'reset' });
