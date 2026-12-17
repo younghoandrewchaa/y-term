@@ -770,7 +770,7 @@ element('new-tab').onclick = () => { void newTab().catch(report); };
 element('empty-new-tab').onclick = () => { void newTab().catch(report); };
 element('settings-cancel').onclick = () => settings.close();
 settings.addEventListener('close', () => { active?.view.focus(); if (active) clearAttention(active); });
-shortcuts.addEventListener('close', () => active?.view.focus());
+shortcuts.addEventListener('close', () => { active?.view.focus(); if (active) clearAttention(active); });
 settingsForm.onsubmit = event => {
   event.preventDefault();
   const values = new FormData(settingsForm);
