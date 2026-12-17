@@ -1,5 +1,7 @@
 # Y-Term
 
+[![Release downloads, including update checks](https://img.shields.io/github/downloads/younghoandrewchaa/y-term/total?label=release%20downloads)](https://github.com/younghoandrewchaa/y-term/releases)
+
 A macOS terminal built with Electron, xterm.js, and local pseudoterminals. The initial distribution target is Apple Silicon.
 
 Project website: <https://younghoandrewchaa.github.io/y-term/> (source in `site/`, deployed to GitHub Pages by `.github/workflows/pages.yml` on pushes to `main`).
