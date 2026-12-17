@@ -127,5 +127,33 @@ SOFTWARE.
       <div class="dialog-actions"><button type="button" id="settings-cancel">Cancel</button><button type="submit">Save</button></div>
     </form>
   </dialog>
+  <dialog id="shortcuts" aria-labelledby="shortcuts-title">
+    <form method="dialog">
+      <h1 id="shortcuts-title">Keyboard Shortcuts</h1>
+      <table class="shortcut-table">
+        <tbody>
+          <tr><td><kbd>⇧⌘N</kbd></td><td>Create a Space</td></tr>
+          <tr><td><kbd>⌘⌥1</kbd>–<kbd>⌘⌥9</kbd></td><td>Select a Space by position. Hold ⌘⌥ to see numbers</td></tr>
+          <tr><td><kbd>⌥⌘[</kbd> / <kbd>⌥⌘]</kbd></td><td>Previous / next Space</td></tr>
+          <tr><td><kbd>⌘T</kbd></td><td>New tab in this Space, using its active shell’s local directory</td></tr>
+          <tr><td><kbd>⌘N</kbd></td><td>New window</td></tr>
+          <tr><td><kbd>⌘W</kbd></td><td>Close tab and end its shell (asks first while an agent is working)</td></tr>
+          <tr><td><kbd>⌃Tab</kbd> / <kbd>⇧⌘]</kbd></td><td>Next tab</td></tr>
+          <tr><td><kbd>⌃⇧Tab</kbd> / <kbd>⇧⌘[</kbd></td><td>Previous tab</td></tr>
+          <tr><td><kbd>⌘1</kbd>–<kbd>⌘9</kbd></td><td>Go to a tab by position (⌘9 is the last tab). Hold ⌘ to see the numbers</td></tr>
+          <tr><td><kbd>⌘J</kbd> / <kbd>⇧⌘J</kbd></td><td>Next / previous agent waiting or reporting an error</td></tr>
+          <tr><td><kbd>↑</kbd> / <kbd>↓</kbd> with a Space focused</td><td>Go to the previous or next Space</td></tr>
+          <tr><td><kbd>⌘B</kbd></td><td>Show or hide the sidebar</td></tr>
+          <tr><td><kbd>⌘↑</kbd> / <kbd>⌘↓</kbd></td><td>Previous or next prompt (zsh with shell integration)</td></tr>
+          <tr><td><kbd>⌘F</kbd></td><td>Search the terminal</td></tr>
+          <tr><td><kbd>⌘+</kbd> / <kbd>⌘−</kbd> / <kbd>⌘0</kbd></td><td>Bigger, smaller, and reset font size</td></tr>
+          <tr><td><kbd>⌘K</kbd></td><td>Clear the display</td></tr>
+          <tr><td><kbd>⌘,</kbd></td><td>Settings</td></tr>
+          <tr><td><kbd>⌘/</kbd></td><td>Show these shortcuts (Help menu)</td></tr>
+        </tbody>
+      </table>
+      <div class="dialog-actions"><button type="submit" autofocus>Done</button></div>
+    </form>
+  </dialog>
 </body>
 </html>
