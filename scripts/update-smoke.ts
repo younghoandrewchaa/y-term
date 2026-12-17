@@ -80,22 +80,6 @@ try {
   const second = await opened;
   await second.waitForFunction(() => document.getElementById('app-version')?.textContent?.startsWith('v'));
   assert.equal(await second.locator('#app-version').textContent(), `v${version}`);
-  // An already-open dialog and a later zoom must both respect another window's opt-out.
-  await second.locator('[role=tab]').waitFor();
-  await application.evaluate(({ BrowserWindow }) => {
-    for (const win of BrowserWindow.getAllWindows()) win.webContents.send('terminal:action', 'settings');
-  });
-  await second.locator('#usage-statistics').waitFor();
-  assert.equal(await second.locator('#usage-statistics').isChecked(), true);
-  await page.locator('#usage-statistics').uncheck();
-  await page.locator('#settings-form button[type=submit]').click();
-  await second.waitForFunction(() => !document.querySelector<HTMLInputElement>('#usage-statistics')!.checked);
-  await second.locator('#settings-form button[type=submit]').click();
-  await second.locator('#settings').waitFor({ state: 'hidden' });
-  const secondWindow = await application.browserWindow(second);
-  await secondWindow.evaluate(win => win.webContents.send('terminal:action', 'zoom-in'));
-  await second.waitForFunction(async () => (await window.terminal.getPreferences()).fontSize === 15);
-  assert.equal(await page.evaluate(async () => (await window.terminal.getPreferences()).usageStatistics), false);
   await publish({ version, status: 'available', latestVersion: '0.2.0' });
   await second.waitForFunction(() => document.getElementById('app-updates')?.dataset.status === 'available');
   assert.equal(await second.locator('#update-status').textContent(), 'Version 0.2.0 available');

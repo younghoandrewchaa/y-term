@@ -11,7 +11,6 @@ import { buildShellLaunch, sessionProcessesAsync, shellCurrentDirectory, shellCu
 import { registerTerminalIpc } from './terminal-ipc.ts';
 import type { MenuAction, RestoredTab } from '../shared/terminal-protocol.ts';
 import { UpdateManager, fetchLatestRelease } from './updates.ts';
-import { Analytics } from './analytics.ts';
 import { GitService } from './git.ts';
 import { VsCodeDiff } from './vscode-diff.ts';
 import { agentSessionOf, processSnapshot } from './agent-sessions.ts';
@@ -230,13 +229,13 @@ void app.whenReady().then(() => {
     fetchRelease: () => fetchLatestRelease((url, options) => net.fetch(url, options)),
     confirm: async () => {
       const options = {
-        type: 'warning' as const, buttons: ['Cancel', 'Update and Restart'], defaultId: 1, cancelId: 0,
+        type: 'warning' as const, buttons: ['Update and Restart', 'Cancel'], defaultId: 0, cancelId: 1,
         title: 'Update Y-Term?', message: 'Download the update and restart Y-Term?',
         detail: 'Y-Term will restart and stop all running processes. Your startup settings determine which Spaces and agent conversations reopen. Save your work before continuing.',
       };
       const window = BrowserWindow.getFocusedWindow();
       const result = await (window ? dialog.showMessageBox(window, options) : dialog.showMessageBox(options));
-      return result.response === 1;
+      return result.response === 0;
     },
     publish: state => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send('updates:state', state);
@@ -249,15 +248,6 @@ void app.whenReady().then(() => {
   });
   registerTerminalIpc(manager, preferences, documentUrl, updates, attention, notifyAttention, git, vscode, restores, layoutChanged, () => persist());
   void updates.check();
-  new Analytics({
-    system: {
-      locale: app.getLocale(), osName: 'macOS', osVersion: process.getSystemVersion(), appVersion: app.getVersion(),
-      engineName: 'Chromium', engineVersion: process.versions.chrome, isDebug: false, sdkVersion: `y-term@${app.getVersion()}`,
-    },
-    // Development builds and automated tests never count as usage.
-    enabled: () => app.isPackaged && !process.env.Y_TERM_TEST_DATA && preferences.get().usageStatistics !== false,
-    send: (url, init) => net.fetch(url, init),
-  }).start();
   // Schedule after completion so slow lookups never accumulate overlapping polls.
   const refreshDirectories = async () => {
     await Promise.all([manager.refreshDirectories(shellCurrentDirectoriesAsync), sessionProcessesAsync().then(processes => {

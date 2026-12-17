@@ -36,8 +36,6 @@ export interface Preferences {
   shellIntegration: boolean;
   restoreSpaces?: boolean;
   resumeAgents?: boolean;
-  /** Anonymous launch and daily counts sent to Aptabase. */
-  usageStatistics?: boolean;
   cwd: string;
   agentPanel?: { height: number; collapsed: boolean; priority: boolean };
   sidebarWidth?: number;
@@ -85,7 +83,7 @@ export interface TerminalAPI {
   setLayout(layout: LiveWorkspace): void;
   takeRestoredTabs(): Promise<Workspace | undefined>;
   canResume(cwd: string): Promise<boolean>;
-  onStartupChange(listener: (restore: boolean, resume: boolean, usageStatistics: boolean) => void): () => void;
+  onStartupChange(listener: (restore: boolean, resume: boolean) => void): () => void;
 }
 
 declare global { interface Window { terminal: TerminalAPI } }

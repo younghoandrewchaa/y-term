@@ -54,9 +54,9 @@ export function registerTerminalIpc(manager: SessionManager, preferences: Prefer
     const before = preferences.get();
     const saved = preferences.save({ ...before, ...value, bounds: before.bounds });
     const startupChanged = before.restoreSpaces !== saved.restoreSpaces || before.resumeAgents !== saved.resumeAgents;
-    if (startupChanged || before.usageStatistics !== saved.usageStatistics) {
-      for (const window of BrowserWindow.getAllWindows()) window.webContents.send('preferences:startup', saved.restoreSpaces, saved.resumeAgents, saved.usageStatistics);
-      if (startupChanged) settingsChanged();
+    if (startupChanged) {
+      for (const window of BrowserWindow.getAllWindows()) window.webContents.send('preferences:startup', saved.restoreSpaces, saved.resumeAgents);
+      settingsChanged();
     }
     return saved;
   });
