@@ -774,9 +774,7 @@ shortcuts.addEventListener('close', () => { active?.view.focus(); if (active) cl
 settingsForm.onsubmit = event => {
   event.preventDefault();
   const values = new FormData(settingsForm);
-  const value = { ...Object.fromEntries(values), fontSize: Number(values.get('fontSize')), scrollback: Number(values.get('scrollback')), restoreSpaces: values.has('restoreSpaces'), resumeAgents: values.has('resumeAgents'), usageStatistics: values.has('usageStatistics'), shellIntegration: values.has('shellIntegration') } as Partial<Preferences>;
-  // Only an explicit checkbox change may override another window's choice.
-  if (value.usageStatistics === preferences.usageStatistics) delete value.usageStatistics;
+  const value = { ...Object.fromEntries(values), fontSize: Number(values.get('fontSize')), scrollback: Number(values.get('scrollback')), restoreSpaces: values.has('restoreSpaces'), resumeAgents: values.has('resumeAgents'), shellIntegration: values.has('shellIntegration') } as Partial<Preferences>;
   void window.terminal.savePreferences(value).then(saved => {
     preferences = saved; applyPreferences(); settings.close(); report('Settings saved. New tabs use the configured shell, directory and shell integration setting.');
   }).catch(error => { element('settings-error').textContent = String(error); });
@@ -789,12 +787,9 @@ findInput.onkeydown = event => {
 element('find-next').onclick = () => find();
 element('find-previous').onclick = () => find(true);
 element('find-close').onclick = () => { findBar.hidden = true; active?.view.focus(); };
-window.terminal.onStartupChange((restoreSpaces, resumeAgents, usageStatistics) => {
+window.terminal.onStartupChange((restoreSpaces, resumeAgents) => {
   if (!preferences) return;
-  if (settings.open && usageStatistics !== preferences.usageStatistics) {
-    element<HTMLInputElement>('usage-statistics').checked = usageStatistics;
-  }
-  Object.assign(preferences, { restoreSpaces, resumeAgents, usageStatistics });
+  Object.assign(preferences, { restoreSpaces, resumeAgents });
 });
 window.terminal.onAction(action);
 window.terminal.onAttentionActivate(id => {

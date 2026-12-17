@@ -20,7 +20,7 @@
     "release": "electron-mac-release release",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
-    "test:ci": "node --experimental-strip-types --test tests/session-manager.test.ts tests/terminal-session.test.ts tests/preferences.test.ts tests/security.test.ts tests/tab-order.test.ts tests/spaces.test.ts tests/restore.test.ts tests/shell-integration.test.ts tests/terminal-shell-integration.test.ts tests/attention.test.ts tests/agent-status.test.ts tests/agents.test.ts tests/updates.test.ts tests/analytics.test.ts",
+    "test:ci": "node --experimental-strip-types --test tests/session-manager.test.ts tests/terminal-session.test.ts tests/preferences.test.ts tests/security.test.ts tests/tab-order.test.ts tests/spaces.test.ts tests/restore.test.ts tests/shell-integration.test.ts tests/terminal-shell-integration.test.ts tests/attention.test.ts tests/agent-status.test.ts tests/agents.test.ts tests/updates.test.ts",
     "test:e2e": "npm run build && node --experimental-strip-types scripts/smoke.ts",
     "test:quit": "npm run build && node --experimental-strip-types scripts/quit-smoke.ts",
     "test:updates": "npm run build && node --experimental-strip-types scripts/update-smoke.ts",
