@@ -29,6 +29,7 @@ const panels = element('panels');
 const message = element('message');
 const settings = element<HTMLDialogElement>('settings');
 const settingsForm = element<HTMLFormElement>('settings-form');
+const shortcuts = element<HTMLDialogElement>('shortcuts');
 const findBar = element('find-bar');
 const findInput = element<HTMLInputElement>('find-input');
 interface Tab { space: Space; name?: string; button: HTMLButtonElement; label: HTMLElement; wrapper: HTMLElement; panel: HTMLElement; view: TerminalView; cwd: string; destination?: string; remotePath?: string; shell: string; agent?: string; agentPid?: number; attention: boolean; agentStatus: AgentStatusState; statusLabel: HTMLElement; lastStatusNotification: number; opener?: Tab; number: HTMLElement; attentionAt?: number; explicit?: boolean; sample?: () => void }
@@ -734,6 +735,7 @@ function toggleSidebar(): void {
 function action(command: MenuAction): void {
   // App menus can fire while a modal owns focus; keep actions inside the dialog.
   if (document.querySelector('dialog[open]')) return;
+  if (command === 'shortcuts') { shortcuts.showModal(); return; }
   if (!current || document.querySelector('.rename')) return;
   document.querySelector<HTMLElement>('.context-menu:popover-open')?.hidePopover();
   if (command === 'new-space') createSpace();
@@ -768,6 +770,7 @@ element('new-tab').onclick = () => { void newTab().catch(report); };
 element('empty-new-tab').onclick = () => { void newTab().catch(report); };
 element('settings-cancel').onclick = () => settings.close();
 settings.addEventListener('close', () => { active?.view.focus(); if (active) clearAttention(active); });
+shortcuts.addEventListener('close', () => { active?.view.focus(); if (active) clearAttention(active); });
 settingsForm.onsubmit = event => {
   event.preventDefault();
   const values = new FormData(settingsForm);

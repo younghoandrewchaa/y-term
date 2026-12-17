@@ -247,3 +247,8 @@ dialog h1 { overflow-wrap: anywhere; }
 .agent-row i { font-style: normal; }
 .agent-row [data-status=Idle] { border: 1px solid var(--muted); width: 8px; height: 8px; border-radius: 50%; }
 .tab[data-agent-status=error] .tab-agent-status::before, [data-status=Error]::before { content: '!'; color: var(--danger); font-size: 14px; font-weight: bold; }
+.shortcut-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.shortcut-table td { padding: 7px 0; border-bottom: 1px solid var(--border); color: var(--secondary); vertical-align: top; }
+.shortcut-table tr:last-child td { border-bottom: 0; }
+.shortcut-table td:first-child { width: 170px; padding-right: 16px; white-space: nowrap; }
+.shortcut-table kbd { font-size: 12px; color: var(--bright); }

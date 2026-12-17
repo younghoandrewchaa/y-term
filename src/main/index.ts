@@ -208,6 +208,7 @@ function setMenu(): void {
         ({ ...action(digit === 9 ? 'Last Tab' : `Tab ${digit}`, `Cmd+${digit}`, `select-tab-${digit}`), id: `select-tab-${digit}` })),
       { type: 'separator' }, { role: 'front' },
     ] },
+    { role: 'help', submenu: [action('Keyboard Shortcuts', 'CmdOrCtrl+/', 'shortcuts')] },
   ]));
 }
 

@@ -40,6 +40,20 @@ export async function verifyVisualDesign(application: ElectronApplication, page:
   await screenshot('dark');
   assert.equal(await page.locator('#settings-open').count(), 0, 'the sidebar has no Settings row');
 
+  const helpItem = await application.evaluate(({ Menu }) => {
+    const help = Menu.getApplicationMenu()?.items.find(item => item.role === 'help');
+    const item = help?.submenu?.items.find(entry => entry.label === 'Keyboard Shortcuts');
+    return item && { accelerator: item.accelerator };
+  });
+  assert.deepEqual(helpItem, { accelerator: 'CmdOrCtrl+/' }, 'the Help menu lists Keyboard Shortcuts');
+  await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send('terminal:action', 'shortcuts'));
+  await page.locator('#shortcuts[open]').waitFor();
+  assert.ok(await page.locator('#shortcuts tr').count() >= 15);
+  await screenshot('shortcuts-dark');
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.waitForFunction(() => !document.querySelector('dialog[open]')
+    && document.activeElement?.classList.contains('xterm-helper-textarea'));
+
   await openSettings();
   await screenshot('settings-dark');
   await page.locator('select[name=theme]').selectOption('light');
