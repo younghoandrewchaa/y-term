@@ -83,6 +83,32 @@ test('confirmation cancellation preserves availability and does not start a down
   assert.equal(f.native.downloads, 0); assert.equal(f.manager.getState().status, 'available');
 });
 
+test('installing skips past the noticed version to the latest release', async () => {
+  const f = setup(); await f.manager.check();
+  f.setFetch(async () => release('0.4.0'));
+  await f.manager.install();
+  assert.deepEqual(f.native.feeds, [{ url: `${base.replace('0.2.0', '0.4.0')}update-darwin-arm64.json`, serverType: 'json' }]);
+  assert.deepEqual(f.manager.getState(), { version: '0.1.3', status: 'downloading', latestVersion: '0.4.0' });
+});
+
+test('a failed latest-release lookup while installing can be retried without installing a stale version', async () => {
+  const f = setup(); await f.manager.check();
+  f.setFetch(async () => { throw new Error('offline'); });
+  await f.manager.install();
+  assert.equal(f.native.downloads, 0);
+  assert.equal(f.manager.getState().status, 'error'); assert.equal(f.manager.getState().latestVersion, '0.2.0');
+  f.setFetch(async () => release('0.4.0')); await f.manager.install();
+  assert.equal(f.native.downloads, 1); assert.equal(f.manager.getState().latestVersion, '0.4.0');
+});
+
+test('a release withdrawn before installing is not downloaded', async () => {
+  const f = setup(); await f.manager.check();
+  f.setFetch(async () => release('0.1.3'));
+  await f.manager.install();
+  assert.equal(f.native.downloads, 0);
+  assert.deepEqual(f.manager.getState(), { version: '0.1.3', status: 'idle' });
+});
+
 test('one confirmed click downloads then installs only after update-downloaded', async () => {
   const f = setup(); await f.manager.check();
   await Promise.all([f.manager.install(), f.manager.install()]);
@@ -92,7 +118,7 @@ test('one confirmed click downloads then installs only after update-downloaded',
   f.native.emit('update-downloaded');
   assert.equal(f.native.installs, 1); assert.equal(f.manager.isInstalling, true);
   assert.equal(f.states.at(-1), 'installing');
-  await f.manager.check(); assert.equal(f.requests, 1);
+  await f.manager.check(); assert.equal(f.requests, 2);
 });
 
 test('offline checks can be retried immediately and download errors retain the update', async () => {

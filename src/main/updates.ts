@@ -119,6 +119,10 @@ export class UpdateManager {
       if (!await this.options.confirm()) { this.setState('available'); return; }
       if (this.downloaded) { this.restart(); return; }
       this.setState('downloading');
+      // The noticed version may be hours old; look again so one update reaches the latest release.
+      this.candidate = selectRelease(await this.options.fetchRelease(), this.options.version);
+      if (!this.candidate) { this.setState('idle'); return; }
+      this.setState('downloading');
       this.options.native.setFeedURL({ url: this.candidate.feedUrl, serverType: 'json' });
       this.options.native.checkForUpdates();
     } catch {
