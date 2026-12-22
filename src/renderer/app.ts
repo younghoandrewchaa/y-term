@@ -228,13 +228,28 @@ function renderUpdate(state: UpdateState): void {
   element('app-version').textContent = `v${state.version}`;
   const status = element('update-status');
   const button = element<HTMLButtonElement>('update-button');
-  const busy = ['confirming', 'downloading', 'installing'].includes(state.status);
+  const busy = ['confirming', 'downloading', 'preparing', 'installing'].includes(state.status);
   const labels: Partial<Record<UpdateState['status'], string>> = {
     checking: 'Checking for updates…', available: `Version ${state.latestVersion} available`,
-    confirming: 'Waiting for confirmation…', downloading: 'Downloading update…', installing: 'Installing and restarting…',
+    confirming: 'Waiting for confirmation…', downloading: 'Downloading update…', preparing: 'Preparing update…', installing: 'Installing and restarting…',
     error: state.message || 'Update failed. Try again.',
   };
-  status.textContent = labels[state.status] || '';
+  const label = labels[state.status] || '';
+  if (status.textContent !== label) status.textContent = label;
+  const details = element('update-details');
+  const bar = element<HTMLProgressElement>('update-progress');
+  const percent = element('update-percent');
+  const { received = 0, total } = state.progress ?? {};
+  details.hidden = state.status !== 'downloading' && state.status !== 'preparing';
+  percent.hidden = details.hidden || !total;
+  if (total) {
+    bar.value = received / total;
+    percent.textContent = `${Math.floor(100 * received / total)}%`;
+  } else {
+    bar.removeAttribute('value');
+  }
+  const mb = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`;
+  element('update-size').textContent = total ? `${mb(received)} / ${mb(total)}` : mb(received);
   // Only a manual check confirms "up to date"; any later state change clears it.
   if (state.status !== 'idle') {
     upToDate = false;
@@ -242,7 +257,7 @@ function renderUpdate(state: UpdateState): void {
   }
   else if (upToDate) status.textContent = 'Y-Term is up to date';
   status.hidden = !status.textContent;
-  button.hidden = !busy && state.status !== 'available' && state.status !== 'error';
+  button.hidden = !details.hidden || (!busy && state.status !== 'available' && state.status !== 'error');
   button.disabled = busy;
   const check = element<HTMLButtonElement>('update-check');
   check.hidden = state.status === 'disabled';
