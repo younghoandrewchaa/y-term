@@ -58,8 +58,26 @@ export async function verifyAgents(application: ElectronApplication, page: Page)
     await a.row.locator('[aria-selected=true]').waitFor();
     await send('previous-agent');
     await b.row.locator('[aria-selected=true]').waitFor();
-    await rows.last().click();
-    await a.row.locator('[aria-selected=true]').waitFor();
+    // An agent animating its title between press and release must not swallow the click.
+    const aRow = page.locator(`.agent-row[data-tab="${a.tabId}"]`);
+    await aRow.hover();
+    await page.mouse.down();
+    await application.evaluate(({ BrowserWindow }, id) => {
+      BrowserWindow.getAllWindows()[0].webContents.send('terminal:event', { type: 'data', id, data: '\x1b]0;Spinner frame\x07' });
+    }, a.sessionId);
+    await aRow.filter({ hasText: 'Spinner frame' }).waitFor();
+    await page.mouse.up();
+    await a.row.locator('[aria-selected=true]').waitFor({ timeout: 3000 });
+    // Rows hold their places under the pointer, then sort once it leaves.
+    const order = () => rows.evaluateAll(items => items.map(item => (item as HTMLElement).dataset.tab));
+    assert.deepEqual(await order(), [b.tabId, a.tabId]);
+    await emit(b.sessionId, 'state=working:app=claude-code');
+    await page.locator(`.agent-row[data-tab="${b.tabId}"] [data-status=Working]`).waitFor();
+    assert.deepEqual(await order(), [b.tabId, a.tabId], 'rows must not move while hovered');
+    await page.mouse.move(600, 300);
+    await page.waitForFunction(id => document.querySelector<HTMLElement>('.agent-row')?.dataset.tab === id, a.tabId, { timeout: 3000 });
+    await emit(b.sessionId, 'state=blocked:app=claude-code');
+    await status(b.row, 'waiting');
     await page.locator('#agent-waiting').click();
     await b.row.locator('[aria-selected=true]').waitFor();
     for (const tab of [b,a]) {
