@@ -17,18 +17,32 @@ export function attachClipboard(terminal: Terminal, host: HTMLElement, status: (
   // one response, with time for an SSH round trip, in this terminal only.
   let deadline = 0;
   const arm = () => { deadline = performance.now() + 3000; };
-  let dragged = false;
-  host.addEventListener('mousedown', () => { dragged = false; deadline = 0; }, true);
-  host.addEventListener('mousemove', event => {
-    if (event.buttons & 1) dragged = true;
-  }, true);
-  host.addEventListener('mouseup', event => {
-    if (event.isTrusted && (dragged || event.detail >= 2) && event.button === 0 && !event.altKey && terminal.modes.mouseTrackingMode !== 'none') arm();
-  }, true);
+  const lifetime = new AbortController();
+  const capture = { capture: true, signal: lifetime.signal };
+  let gesture: AbortController | undefined;
+  const cancel = () => { gesture?.abort(); deadline = 0; };
+  host.addEventListener('mousedown', event => {
+    cancel();
+    const tracking = terminal.modes.mouseTrackingMode !== 'none';
+    // Preserve Option-drag column selection at ordinary prompts.
+    terminal.options.macOptionClickForcesSelection = tracking;
+    if (!tracking || event.button !== 0 || event.altKey || !event.isTrusted) return;
+    gesture = new AbortController();
+    const options = { capture: true, signal: gesture.signal };
+    let dragged = false;
+    document.addEventListener('mousemove', move => {
+      if (move.buttons & 1) dragged = true;
+    }, options);
+    document.addEventListener('mouseup', release => {
+      gesture?.abort();
+      if (release.isTrusted && release.button === 0 && (dragged || event.detail >= 2)) arm();
+    }, options);
+  }, capture);
+  window.addEventListener('blur', cancel, capture);
   host.addEventListener('copy', event => {
     if (event.isTrusted && !terminal.hasSelection()) arm();
-  }, true);
-  host.addEventListener('focusout', () => { deadline = 0; });
+  }, capture);
+  host.addEventListener('focusout', cancel, capture);
   terminal.parser.registerOscHandler(52, data => {
     if (performance.now() >= deadline || !document.hasFocus() || !host.contains(document.activeElement) || host.closest('[hidden]')) return true;
     const text = decodeOsc52(data);
@@ -38,4 +52,5 @@ export function attachClipboard(terminal: Terminal, host: HTMLElement, status: (
     }
     return true;
   });
+  return () => { cancel(); lifetime.abort(); };
 }

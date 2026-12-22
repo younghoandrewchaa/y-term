@@ -57,7 +57,7 @@ export async function verifyImagePaste(application: ElectronApplication, page: P
     assert.ok(screen);
     await page.mouse.move(screen.x + 12, screen.y + 12);
     await page.mouse.down();
-    await page.mouse.move(screen.x + 80, screen.y + 12);
+    await page.mouse.move(screen.x - 10, screen.y + 12);
     await page.mouse.up();
     await output(copy + '\x1b]52;c;YmFk\x07\x1b[?1002l\x1b[?1006l');
     await page.waitForTimeout(150);
