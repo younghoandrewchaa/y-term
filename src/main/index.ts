@@ -212,7 +212,8 @@ function setMenu(): void {
 }
 
 void app.whenReady().then(() => {
-  app.dock?.setIcon(join(__dirname, '../../assets/icon.png'));
+  // The packaged app uses its bundle icon, which follows the system's icon appearance.
+  if (!app.isPackaged) app.dock?.setIcon(join(__dirname, '../../assets/icon.png'));
   preferences = new PreferencesStore(app.getPath('userData'));
   const integrationDirectory = app.isPackaged ? join(process.resourcesPath, 'shell-integration') : join(app.getAppPath(), 'src/shell-integration');
   manager = new SessionManager((size, cwd, nonce) => {

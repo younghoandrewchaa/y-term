@@ -2,6 +2,8 @@
 
 `icon.png` is the transparent 1024×1024 source used for the development Dock icon. `icon.icns` contains 16–1024 pixel representations for the packaged macOS app. Both files are committed so cloning and packaging do not require image generation.
 
+`icon.icon` is the layered Icon Composer version, used by macOS 26 and later for the default, dark, clear, and tinted appearances. The packager finds it beside `icon.icns` and compiles it into the app, which requires macOS 26 and Xcode 26 or later. Older macOS versions use `icon.icns`. Edit `icon.icon` in Icon Composer (included with Xcode), then export its default appearance to `site/icon.png` to keep the website in step.
+
 To rebuild the ICNS file on macOS after replacing the PNG:
 
 ```sh
