@@ -72,6 +72,7 @@ export interface TerminalAPI {
   diffFile(id: string, path: string): Promise<void>;
   /** Local branches of the repository that contains the tab's current directory. */
   listBranches(id: string): Promise<BranchList | undefined>;
+  copyText(text: string): Promise<void>;
   copyBranch(name: string): Promise<void>;
   /** Asks for confirmation, then deletes the branch and any linked worktree it is checked out in; resolves false if the user cancels. */
   deleteBranch(root: string, name: string): Promise<boolean>;

@@ -89,6 +89,12 @@ export function registerTerminalIpc(manager: SessionManager, preferences: Prefer
     const cwd = manager.directory(ownerId, id);
     return cwd ? await git.branches(ownerId, cwd) : undefined;
   });
+  ipcMain.handle('terminal:copy-text', async (event, text) => {
+    owner(event);
+    if (!BrowserWindow.fromWebContents(event.sender)?.isFocused()) return;
+    if (typeof text !== 'string' || !text || text.length > 1_050_000 || text.includes('\0')) throw new Error('Invalid clipboard text.');
+    await clipboard.writeText(text);
+  });
   ipcMain.handle('terminal:copy-branch', async (event, name) => {
     owner(event);
     if (typeof name !== 'string' || !name || /\s|[\x00-\x1f\x7f]/.test(name)) throw new Error('Invalid branch.');

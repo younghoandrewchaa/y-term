@@ -46,8 +46,24 @@ export async function verifyImagePaste(application: ElectronApplication, page: P
     await page.locator('[role=tabpanel]:not([hidden]) .xterm-helper-textarea').focus();
     await page.keyboard.press('Control+u');
     await takeWrites();
-    await application.evaluate(async ({ clipboard, BrowserWindow }) => {
-      await clipboard.writeText('image paste text regression');
+    const output = (data: string) => application.evaluate(({ BrowserWindow }, event) => {
+      BrowserWindow.getAllWindows()[0].webContents.send('terminal:event', event);
+    }, { type: 'data', id, data });
+    const copy = '\x1b]52;c;' + Buffer.from('image paste text regression').toString('base64') + '\x07';
+    await output('\x1b[?1002h\x1b[?1006h' + copy);
+    await page.waitForTimeout(100);
+    assert.equal(await application.evaluate(({ clipboard }) => clipboard.readText()), '');
+    const screen = await page.locator('[role=tabpanel]:not([hidden]) .xterm-screen').boundingBox();
+    assert.ok(screen);
+    await page.mouse.move(screen.x + 12, screen.y + 12);
+    await page.mouse.down();
+    await page.mouse.move(screen.x - 10, screen.y + 12);
+    await page.mouse.up();
+    await output(copy + '\x1b]52;c;YmFk\x07\x1b[?1002l\x1b[?1006l');
+    await page.waitForTimeout(150);
+    assert.equal(await application.evaluate(({ clipboard }) => clipboard.readText()), 'image paste text regression');
+    await takeWrites();
+    await application.evaluate(({ BrowserWindow }) => {
       BrowserWindow.getAllWindows()[0].webContents.paste();
     });
     await page.waitForTimeout(100);

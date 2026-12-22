@@ -1,3 +1,4 @@
+import { attachClipboard } from './clipboard.ts';
 import { attachThemeReports } from './theme-reports.ts';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
@@ -38,6 +39,7 @@ export class TerminalView {
   private disposed = false;
   private exited = false;
   private removeFileDrop: () => void;
+  private removeClipboard: () => void;
   private removeImagePaste: () => void;
   private updateThemeReports: (dark: boolean) => void;
   private host: HTMLElement;
@@ -74,6 +76,7 @@ export class TerminalView {
     this.terminal.loadAddon(new WebLinksAddon(activateLink));
     this.terminal.registerLinkProvider(createFileLinkProvider(this.terminal, activateFile));
     this.terminal.open(host);
+    this.removeClipboard = attachClipboard(this.terminal, host, status);
     let destination: string | undefined;
     let pendingDirectory: ReturnType<typeof remoteDirectory>;
     let hostBeforeCommand: string | undefined;
@@ -225,6 +228,7 @@ export class TerminalView {
     if (this.disposed) return;
     this.disposed = true;
     this.removeFileDrop();
+    this.removeClipboard();
     this.removeImagePaste();
     this.observer.disconnect();
     this.commands.dispose();

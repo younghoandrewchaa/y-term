@@ -56,7 +56,7 @@
 <pre class="win-term"><span class="p">/srv/y-term</span> <span class="g">main</span> ❯ git branch
   agent-status <span class="branch-actions"><i class="copied" title="Copied"><svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M5.5 5.5h8v8h-8zM10.5 3V2.5h-8v8H3"/></svg></i><i><svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.6 6.5v4.5M9.4 6.5v4.5"/></svg></i></span>
   <span class="deleted">branch-delete</span>
-  copy-branch-name <span class="branch-actions"><i><svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M5.5 5.5h8v8h-8zM10.5 3V2.5h-8v8H3"/></svg></i><i><svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.6 6.5v4.5M9.4 6.5v4.5"/></svg></i></span>
+  ssh-clipboard <span class="branch-actions"><i><svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M5.5 5.5h8v8h-8zM10.5 3V2.5h-8v8H3"/></svg></i><i><svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.6 6.5v4.5M9.4 6.5v4.5"/></svg></i></span>
 + git-worktrees <span class="branch-actions"><i><svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M5.5 5.5h8v8h-8zM10.5 3V2.5h-8v8H3"/></svg></i><i><svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.6 6.5v4.5M9.4 6.5v4.5"/></svg></i></span>
 <span class="g">* main</span>
   shell-integration <span class="branch-actions"><i><svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M5.5 5.5h8v8h-8zM10.5 3V2.5h-8v8H3"/></svg></i><i class="hover"><svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.6 6.5v4.5M9.4 6.5v4.5"/></svg></i></span>
@@ -76,7 +76,7 @@
       <div class="grid">
         <article>
           <h3>Spot remote sessions</h3>
-          <p>A server icon and purple tint mark SSH tabs, even in the background. Select one to see its destination in the purple status bar when available.</p>
+          <p>A server icon and purple tint mark SSH tabs, even in the background. Select one to see its destination in the purple status bar when available. When you select text in Claude Code over SSH, Y-Term accepts its OSC 52 copy request so you can paste on your Mac with ⌘V.</p>
         </article>
         <article>
           <h3>Real shells, real PTYs</h3>
@@ -151,6 +151,7 @@
           <tr><td><kbd>↑</kbd> / <kbd>↓</kbd> with a Space focused</td><td>Go to the previous or next Space</td></tr>
           <tr><td><kbd>⌘B</kbd></td><td>Show or hide the sidebar</td></tr>
           <tr><td><kbd>⌘↑</kbd> / <kbd>⌘↓</kbd></td><td>Previous or next prompt (zsh with shell integration)</td></tr>
+          <tr><td><kbd>⌥ drag</kbd> then <kbd>⌘C</kbd></td><td>Copy text directly when an app captures the mouse</td></tr>
           <tr><td><kbd>⌘F</kbd></td><td>Search the terminal</td></tr>
           <tr><td><kbd>⌘+</kbd> / <kbd>⌘−</kbd> / <kbd>⌘0</kbd></td><td>Bigger, smaller, and reset font size</td></tr>
           <tr><td><kbd>⌘K</kbd></td><td>Clear the display</td></tr>
