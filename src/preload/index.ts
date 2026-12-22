@@ -41,6 +41,7 @@ const api: TerminalAPI = {
   openFile: (id, path) => ipcRenderer.invoke('terminal:open-file', id, path),
   diffFile: (id, path) => ipcRenderer.invoke('terminal:diff-file', id, path),
   listBranches: id => ipcRenderer.invoke('terminal:branches', id),
+  copyText: text => ipcRenderer.invoke('terminal:copy-text', text),
   copyBranch: name => ipcRenderer.invoke('terminal:copy-branch', name),
   deleteBranch: (root, name) => ipcRenderer.invoke('terminal:delete-branch', root, name),
   confirmCloseTab: agent => ipcRenderer.invoke('terminal:confirm-close', agent),

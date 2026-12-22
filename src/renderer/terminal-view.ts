@@ -1,3 +1,4 @@
+import { attachClipboard } from './clipboard.ts';
 import { attachThemeReports } from './theme-reports.ts';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
@@ -55,7 +56,7 @@ export class TerminalView {
     };
     this.terminal = new Terminal({
       // Decorations (branch and diff buttons) are still a proposed API in xterm 5.
-      cursorBlink: true, allowProposedApi: true,
+      macOptionClickForcesSelection: true, cursorBlink: true, allowProposedApi: true,
       linkHandler: { activate: activateLink, allowNonHttpProtocols: true },
     });
     this.commands = new CommandTracker(this.terminal);
@@ -74,6 +75,7 @@ export class TerminalView {
     this.terminal.loadAddon(new WebLinksAddon(activateLink));
     this.terminal.registerLinkProvider(createFileLinkProvider(this.terminal, activateFile));
     this.terminal.open(host);
+    attachClipboard(this.terminal, host, status);
     let destination: string | undefined;
     let pendingDirectory: ReturnType<typeof remoteDirectory>;
     let hostBeforeCommand: string | undefined;
