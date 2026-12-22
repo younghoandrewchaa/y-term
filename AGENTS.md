@@ -23,5 +23,6 @@ Add `--force-dark-mode --blink-settings=preferredColorScheme=0` for the dark the
 1. When a job is complete, commit all changes for that job and push the branch to GitHub.
 2. Open a pull request for the branch or use its existing open pull request.
 3. Give the other coding agent the PR URL and ask it to review the PR using the `review-pull-request` skill. Codex asks Claude Code, and Claude Code asks Codex.
+4. Wait for the review and show the other agent's full review verbatim in your final reply.
 
 A review request alone does not trigger this workflow.
