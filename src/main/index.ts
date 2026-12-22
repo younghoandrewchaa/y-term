@@ -10,6 +10,7 @@ import { SessionManager } from './session-manager.ts';
 import { buildShellLaunch, sessionProcessesAsync, shellCurrentDirectory, shellCurrentDirectoriesAsync, terminatePty, usableDirectory } from './shell.ts';
 import { registerTerminalIpc } from './terminal-ipc.ts';
 import type { MenuAction, RestoredTab } from '../shared/terminal-protocol.ts';
+import { openUpdateFeed } from './update-feed.ts';
 import { UpdateManager, fetchLatestRelease } from './updates.ts';
 import { GitService } from './git.ts';
 import { VsCodeDiff } from './vscode-diff.ts';
@@ -227,6 +228,7 @@ void app.whenReady().then(() => {
     version: app.getVersion(),
     enabled: app.isPackaged && process.platform === 'darwin' && process.arch === 'arm64' && !process.env.Y_TERM_TEST_DATA,
     native: autoUpdater,
+    openFeed: (release, report) => openUpdateFeed(release, report, (url, options) => net.fetch(url, options)),
     fetchRelease: () => fetchLatestRelease((url, options) => net.fetch(url, options)),
     confirm: async () => {
       const options = {
@@ -239,7 +241,11 @@ void app.whenReady().then(() => {
       return result.response === 0;
     },
     publish: state => {
-      for (const window of BrowserWindow.getAllWindows()) window.webContents.send('updates:state', state);
+      const windows = BrowserWindow.getAllWindows();
+      const progress = state.progress;
+      windows[0]?.setProgressBar(state.status === 'downloading'
+        ? (progress?.total ? progress.received / progress.total : 2) : -1);
+      for (const window of windows) window.webContents.send('updates:state', state);
     },
     beforeRestart: version => {
       const windows = preferences.get().restoreSpaces ? capture(true) : [];

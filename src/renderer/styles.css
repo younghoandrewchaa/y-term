@@ -136,6 +136,9 @@ kbd { font: inherit; font-size: 11px; color: var(--muted); }
 @keyframes update-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { [data-status=checking] .update-check svg { animation: none; } }
 #update-status { margin: 8px 0; line-height: 1.5; overflow-wrap: anywhere; color: var(--secondary); }
+#update-percent { float: right; margin-top: 8px; line-height: 1.5; color: var(--accent); font-variant-numeric: tabular-nums; }
+#update-details { clear: both; font-variant-numeric: tabular-nums; }
+#update-progress { display: block; width: 100%; height: 5px; margin-bottom: 6px; accent-color: var(--accent); }
 #update-button { width: 100%; padding: 6px 8px; font-size: 11px; color: var(--accent); }
 #update-button:disabled { cursor: default; opacity: .6; }
 .workspace { display: flex; flex-direction: column; flex: 1; min-width: 0; }

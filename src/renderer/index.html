@@ -36,7 +36,12 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>
           </button>
         </div>
+        <span id="update-percent" hidden></span>
         <p id="update-status" role="status" aria-live="polite" hidden></p>
+        <div id="update-details" hidden>
+          <progress id="update-progress" aria-label="Update download"></progress>
+          <span id="update-size"></span>
+        </div>
         <button id="update-button" hidden>Update</button>
       </div>
     </div>
