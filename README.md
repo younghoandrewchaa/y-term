@@ -52,8 +52,11 @@ New tabs inherit the active shell’s current working directory. The configured 
 - ⌘↑ / ⌘↓ jump to the previous / next prompt (zsh with shell integration; they do nothing otherwise).
 - After `git branch` (also `--list`, `--merged`, `--no-merged`), each local branch that is not checked out gets a bin button. Clicking it asks for confirmation and runs `git branch -d`; if the branch is not fully merged, a second confirmation offers `git branch -D`. Needs zsh shell integration.
 - ⌘, opens settings. Choose System to follow macOS appearance changes, including the Auto schedule, or keep Dark or Light. Font, theme, and scrollback apply immediately. Shell and initial directory changes apply to new tabs. "Shell integration (zsh)" is on by default and applies to new tabs: Y-Term loads a small script (your dotfiles are untouched) that marks prompts and commands for ⌘↑ / ⌘↓. Untick it to start zsh exactly as before.
+- **Y-Term › Keys & Tokens…** stores keys such as `NPM_TOKEN` and sets each one as an environment variable in every new local tab, including restored tabs. Anything running in a tab can read them, including coding agents and install scripts. Tabs that are already open don't change. Stored keys replace values Y-Term inherited at launch, but your shell startup files run later and can override them. Copy puts a value on the clipboard, where it stays until you copy something else; the dialog never shows saved values. Values must be a single line.
 
-Settings and window placement are stored in `preferences.json` inside Electron's macOS user-data directory (`~/Library/Application Support/Y-Term`). Invalid or corrupt files recover with defaults. Terminal output and credentials are not saved. Quitting ends shells; reopening creates fresh ones.
+Stored keys are kept in `keys.enc` in the same directory as the settings below, encrypted with Electron's `safeStorage` using a key held in the macOS Keychain. Y-Term never saves them as plain text. If they can't be unlocked, tabs open without them and the file is left alone until you try again or choose to delete all keys.
+
+Settings and window placement are stored in `preferences.json` inside Electron's macOS user-data directory (`~/Library/Application Support/Y-Term`). Invalid or corrupt files recover with defaults. Terminal output is not saved, and credentials are saved only if you add them to Keys & Tokens. Quitting ends shells; reopening creates fresh ones.
 
 Known shells start interactively as login shells. Finder launch therefore uses the shell's login configuration for PATH, including macOS `/etc/zprofile`. Custom shell startup files can still replace PATH or fail; verify installed tools from a Finder launch.
 
@@ -68,6 +71,7 @@ npm run test:pty
 npm run test:e2e
 npm run test:updates
 npm run test:restore
+npm run test:keys
 npm run package
 npm run test:packaged
 ```

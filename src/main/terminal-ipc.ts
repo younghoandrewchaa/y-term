@@ -3,6 +3,7 @@ import type { IpcMainEvent, IpcMainInvokeEvent, WebContents } from 'electron';
 import { notificationText } from '../shared/attention.ts';
 import type { AttentionBadge } from './attention.ts';
 import type { PreferencesStore } from './preferences.ts';
+import type { KeyStore } from './keys.ts';
 import type { SessionManager } from './session-manager.ts';
 import { isSafeExternalUrl, isTrustedFrame } from './security.ts';
 import type { UpdateManager } from './updates.ts';
@@ -16,7 +17,7 @@ import { usableDirectory } from './shell.ts';
 
 export function registerTerminalIpc(manager: SessionManager, preferences: PreferencesStore, documentUrl: string, updates: UpdateManager,
   badge: AttentionBadge, notify: (sender: WebContents, tab: string, title: string, body: string) => void, git: GitService, vscode: VsCodeDiff, restores: Map<number, Workspace>,
-  layoutChanged: (owner: number, layout: LiveWorkspace) => void, settingsChanged: () => void): void {
+  layoutChanged: (owner: number, layout: LiveWorkspace) => void, settingsChanged: () => void, keys: KeyStore): void {
   function owner(event: IpcMainEvent | IpcMainInvokeEvent): number {
     if (!BrowserWindow.fromWebContents(event.sender) || !isTrustedFrame(event.senderFrame?.url, documentUrl, event.senderFrame === event.sender.mainFrame)) {
       throw new Error('Untrusted terminal request.');
@@ -31,8 +32,12 @@ export function registerTerminalIpc(manager: SessionManager, preferences: Prefer
   ipcMain.handle('updates:get', event => { owner(event); return updates.getState(); });
   ipcMain.handle('updates:check', async event => { owner(event); await updates.check(true); return updates.getState(); });
   ipcMain.handle('updates:install', event => { owner(event); return updates.install(); });
-  ipcMain.handle('terminal:create', (event, size, sourceId, cwd) => {
-    const id = manager.create(owner(event), size, sourceId, cwd);
+  ipcMain.handle('terminal:create', async (event, size, sourceId, cwd) => {
+    const ownerId = owner(event);
+    // At launch the keys may still be unlocking, and restored tabs need them too.
+    await keys.list();
+    if (event.sender.isDestroyed()) throw new Error('The window has closed.');
+    const id = manager.create(ownerId, size, sourceId, cwd);
     void updates.check();
     return id;
   });
@@ -59,6 +64,33 @@ export function registerTerminalIpc(manager: SessionManager, preferences: Prefer
       settingsChanged();
     }
     return saved;
+  });
+  ipcMain.handle('keys:list', event => { owner(event); return keys.list(); });
+  ipcMain.handle('keys:add', (event, name, value) => { owner(event); return keys.add(name, value); });
+  ipcMain.handle('keys:replace', (event, name, value) => { owner(event); return keys.replace(name, value); });
+  ipcMain.handle('keys:retry', event => { owner(event); return keys.retry(); });
+  ipcMain.handle('keys:copy', async (event, name) => {
+    owner(event);
+    if (!BrowserWindow.fromWebContents(event.sender)?.isFocused()) throw new Error('Focus this window to copy a key.');
+    await clipboard.writeText(await keys.value(name));
+  });
+  ipcMain.handle('keys:delete', async (event, name) => {
+    owner(event);
+    const list = await keys.list();
+    if (!list.names.includes(name)) return list;
+    const { response } = await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender)!, {
+      type: 'warning', buttons: ['Cancel', 'Delete'], defaultId: 0, cancelId: 0,
+      message: `Delete ${name}?`, detail: 'The stored value cannot be recovered. Tabs that are already open keep it until they close.',
+    });
+    return response === 1 ? keys.remove(name) : list;
+  });
+  ipcMain.handle('keys:reset', async event => {
+    owner(event);
+    const { response } = await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender)!, {
+      type: 'warning', buttons: ['Cancel', 'Delete All Keys'], defaultId: 0, cancelId: 0,
+      message: 'Delete all stored keys and start again?', detail: 'Y-Term cannot unlock them now. After this they cannot be recovered.',
+    });
+    return response === 1 ? keys.reset() : keys.list();
   });
   ipcMain.handle('terminal:open-link', async (event, value) => {
     owner(event);

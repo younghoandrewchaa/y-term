@@ -11,6 +11,7 @@ import type { UpdateState } from '../shared/update-protocol.ts';
 import { agentStatusLabel, closeNeedsConfirmation, reduceAgentStatus } from '../shared/agent-status.ts';
 import type { AgentStatusEvent, AgentStatusState } from '../shared/agent-status.ts';
 import { attentionQueue, attentionStep, screenState } from '../shared/agents.ts';
+import { attachKeysDialog } from './keys-dialog.ts';
 import { attachAgentPanel } from './agent-panel.ts';
 import { detachOpener, insertAfterOpener, moveTab, shortcutTabIndex, tabShortcutDigit } from '../shared/tab-order.ts';
 
@@ -30,6 +31,7 @@ const message = element('message');
 const settings = element<HTMLDialogElement>('settings');
 const settingsForm = element<HTMLFormElement>('settings-form');
 const shortcuts = element<HTMLDialogElement>('shortcuts');
+const openKeys = attachKeysDialog(element<HTMLDialogElement>('keys'));
 const findBar = element('find-bar');
 const findInput = element<HTMLInputElement>('find-input');
 interface Tab { space: Space; name?: string; button: HTMLButtonElement; label: HTMLElement; wrapper: HTMLElement; panel: HTMLElement; view: TerminalView; cwd: string; destination?: string; remotePath?: string; shell: string; agent?: string; agentPid?: number; attention: boolean; agentStatus: AgentStatusState; statusLabel: HTMLElement; lastStatusNotification: number; opener?: Tab; number: HTMLElement; attentionAt?: number; explicit?: boolean; sample?: () => void }
@@ -766,6 +768,7 @@ function action(command: MenuAction): void {
   else if (command === 'next-agent') jumpAgent(1);
   else if (command === 'previous-agent') jumpAgent(-1);
   else if (command === 'settings') openSettings();
+  else if (command === 'keys') openKeys();
   else if (command === 'next-tab') cycle(1);
   else if (command === 'previous-tab') cycle(-1);
   else if (command.startsWith('select-tab-')) {
@@ -785,7 +788,7 @@ element('new-tab').onclick = () => { void newTab().catch(report); };
 element('empty-new-tab').onclick = () => { void newTab().catch(report); };
 element('settings-cancel').onclick = () => settings.close();
 settings.addEventListener('close', () => { active?.view.focus(); if (active) clearAttention(active); });
-shortcuts.addEventListener('close', () => { active?.view.focus(); if (active) clearAttention(active); });
+for (const dialog of [shortcuts, element('keys')]) dialog.addEventListener('close', () => { active?.view.focus(); if (active) clearAttention(active); });
 settingsForm.onsubmit = event => {
   event.preventDefault();
   const values = new FormData(settingsForm);
@@ -851,5 +854,7 @@ void window.terminal.getPreferences().then(value => {
     document.fonts.load(`16px ${HANGUL_FONT}`, '한'),
     document.fonts.load('16px "JetBrains Mono"'),
     document.fonts.load('bold 16px "JetBrains Mono"'),
-  ]).then(restoreTabs);
+  ]).then(restoreTabs).then(async () => {
+    if ((await window.terminal.listKeys()).error) report('Stored keys could not be unlocked, so tabs opened without them. See Y-Term › Keys & Tokens…');
+  });
 }).catch(report);

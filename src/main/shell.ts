@@ -64,7 +64,7 @@ function readable(path: string): boolean {
   catch { return false; }
 }
 
-export function buildShellLaunch(preferences: Preferences, size: Dimensions, inherited: NodeJS.ProcessEnv, integration?: { directory: string; nonce: string }) {
+export function buildShellLaunch(preferences: Preferences, size: Dimensions, inherited: NodeJS.ProcessEnv, integration?: { directory: string; nonce: string }, keys: Record<string, string> = {}) {
   try { accessSync(preferences.shell, constants.X_OK); }
   catch { throw new Error(`Cannot run shell: ${preferences.shell}. Update the shell path in Settings.`); }
   try { if (!statSync(preferences.cwd).isDirectory()) throw new Error(); accessSync(preferences.cwd, constants.R_OK | constants.X_OK); }
@@ -73,7 +73,8 @@ export function buildShellLaunch(preferences: Preferences, size: Dimensions, inh
   for (const [key, value] of Object.entries(inherited)) {
     if (value !== undefined && !key.startsWith('ELECTRON_') && key !== 'NODE_OPTIONS' && key !== 'NODE_CHANNEL_FD') env[key] = value;
   }
-  Object.assign(env, { TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'Y-Term', TERM_PROGRAM_VERSION: '0.1.0' });
+  // Stored keys replace inherited values. The user's dotfiles run later and can still override them.
+  Object.assign(env, keys, { TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'Y-Term', TERM_PROGRAM_VERSION: '0.1.0' });
   if (integration && preferences.shellIntegration && basename(preferences.shell) === 'zsh' && readable(join(integration.directory, 'zsh/.zshenv'))) {
     if (inherited.ZDOTDIR !== undefined) env.Y_TERM_USER_ZDOTDIR = inherited.ZDOTDIR;
     Object.assign(env, { ZDOTDIR: join(integration.directory, 'zsh'), Y_TERM_SHELL_INTEGRATION_NONCE: integration.nonce });

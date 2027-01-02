@@ -154,6 +154,18 @@ h3 { font-size: 17px; margin: 0 0 8px; }
 .win-download progress { display: block; width: 100%; height: 5px; margin: 8px 0 6px; accent-color: var(--accent); }
 .win-download small { color: var(--muted); font-size: inherit; }
 .win-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.win-main { position: relative; }
+.win-keys { position: absolute; right: 20px; bottom: 48px; width: 330px; padding: 18px; background: var(--raised); border: 1px solid var(--control-border); border-radius: 14px; box-shadow: 0 12px 40px #0004; font-size: 11px; }
+.win-keys h4 { margin: 0 0 6px; font-size: 15px; letter-spacing: -.02em; color: var(--bright); }
+.win-keys p { margin: 0 0 8px; color: var(--muted); }
+.win-keys b { padding: 2px 7px; border: 1px solid var(--control-border); border-radius: 7px; font-size: 10px; font-weight: 400; color: var(--text); }
+.win-keys .primary { padding: 4px 11px; background: var(--accent); border-color: var(--accent); color: var(--sidebar); font-weight: 600; }
+@media (prefers-color-scheme: light) { .win-keys .primary { color: #fff; } }
+.win-key { display: flex; align-items: center; gap: 5px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.win-key code { flex: 1; font-size: 11px; color: var(--bright); }
+.win-keys label { display: grid; grid-template-columns: 80px 1fr; align-items: center; margin-top: 8px; color: var(--muted); }
+.win-keys label span { height: 26px; padding: 3px 8px; border: 1px solid var(--control-border); border-radius: 7px; background: var(--surface); }
+.win-keys-actions { display: flex; justify-content: flex-end; margin-top: 9px; }
 .win-header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); color: var(--bright); }
 .win-term { flex: 1; margin: 0; padding: 16px; font-size: 12.5px; line-height: 1.55; overflow: hidden; }
 .win-term .p { color: var(--accent); }
@@ -194,6 +206,6 @@ footer { margin-top: 72px; padding: 32px 24px; border-top: 1px solid var(--borde
 
 @media (max-width: 680px) {
   .nav nav a:not(:last-child) { display: none; }
-  .win-sidebar { display: none; }
+  .win-sidebar, .win-keys { display: none; }
   .win-tabs span:nth-child(n+3) { display: none; }
 }
