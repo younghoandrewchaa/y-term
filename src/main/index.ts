@@ -1,4 +1,4 @@
-import { app, autoUpdater, BrowserWindow, dialog, Menu, nativeTheme, net, Notification, screen, webContents } from 'electron';
+import { app, autoUpdater, BrowserWindow, dialog, Menu, nativeTheme, net, Notification, safeStorage, screen, webContents } from 'electron';
 import type { MenuItemConstructorOptions, WebContents } from 'electron';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -6,6 +6,7 @@ import { spawn } from 'node-pty';
 import { resolveTheme } from '../shared/terminal-protocol.ts';
 import { AttentionBadge } from './attention.ts';
 import { PreferencesStore, visibleBounds } from './preferences.ts';
+import { KeyStore } from './keys.ts';
 import { SessionManager } from './session-manager.ts';
 import { buildShellLaunch, sessionProcessesAsync, shellCurrentDirectory, shellCurrentDirectoriesAsync, terminatePty, usableDirectory } from './shell.ts';
 import { registerTerminalIpc } from './terminal-ipc.ts';
@@ -176,10 +177,10 @@ function createWindow(restore?: RestoreWindow): void {
 }
 
 function setMenu(): void {
-  const action = (label: string, accelerator: string, command: MenuAction): MenuItemConstructorOptions => ({ label, accelerator, click: () => sendAction(command) });
+  const action = (label: string, accelerator: string | undefined, command: MenuAction): MenuItemConstructorOptions => ({ label, accelerator, click: () => sendAction(command) });
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     { label: 'Y-Term', submenu: [
-      { role: 'about' }, { type: 'separator' }, action('Settings…', 'CmdOrCtrl+,', 'settings'),
+      { role: 'about' }, { type: 'separator' }, action('Settings…', 'CmdOrCtrl+,', 'settings'), action('Keys & Tokens…', undefined, 'keys'),
       { type: 'separator' }, { role: 'services' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' },
     ] },
     { label: 'Shell', submenu: [
@@ -216,9 +217,14 @@ void app.whenReady().then(() => {
   // The packaged app uses its bundle icon, which follows the system's icon appearance.
   if (!app.isPackaged) app.dock?.setIcon(join(__dirname, '../../assets/icon.png'));
   preferences = new PreferencesStore(app.getPath('userData'));
+  const keys = new KeyStore(app.getPath('userData'), {
+    available: () => safeStorage.isAsyncEncryptionAvailable(),
+    encrypt: text => safeStorage.encryptStringAsync(text),
+    decrypt: async data => (await safeStorage.decryptStringAsync(data)).result,
+  });
   const integrationDirectory = app.isPackaged ? join(process.resourcesPath, 'shell-integration') : join(app.getAppPath(), 'src/shell-integration');
   manager = new SessionManager((size, cwd, nonce) => {
-    const launch = buildShellLaunch({ ...preferences.get(), ...(usableDirectory(cwd) ? { cwd } : {}) }, size, process.env, { directory: integrationDirectory, nonce });
+    const launch = buildShellLaunch({ ...preferences.get(), ...(usableDirectory(cwd) ? { cwd } : {}) }, size, process.env, { directory: integrationDirectory, nonce }, keys.environment());
     return spawn(launch.file, launch.args, launch.options);
   }, (owner, event) => {
     const contents = webContents.fromId(owner);
@@ -253,7 +259,7 @@ void app.whenReady().then(() => {
     },
     restartFailed: () => discardSnapshot(app.getPath('userData')),
   });
-  registerTerminalIpc(manager, preferences, documentUrl, updates, attention, notifyAttention, git, vscode, restores, layoutChanged, () => persist());
+  registerTerminalIpc(manager, preferences, documentUrl, updates, attention, notifyAttention, git, vscode, restores, layoutChanged, () => persist(), keys);
   void updates.check();
   // Schedule after completion so slow lookups never accumulate overlapping polls.
   const refreshDirectories = async () => {

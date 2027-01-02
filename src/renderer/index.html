@@ -130,6 +130,24 @@ SOFTWARE.
       <div class="dialog-actions"><button type="button" id="settings-cancel">Cancel</button><button type="submit">Save</button></div>
     </form>
   </dialog>
+  <dialog id="keys" aria-labelledby="keys-title">
+    <h1 id="keys-title">Keys &amp; Tokens</h1>
+    <p>Each key is an environment variable in new local tabs. Anything running in a tab can read it, including coding agents and install scripts. Open tabs don’t change.</p>
+    <ul id="keys-list" aria-label="Stored keys"></ul>
+    <p id="keys-empty" hidden>No keys stored yet.</p>
+    <div id="keys-locked" hidden>
+      <button type="button" id="keys-retry">Try Again</button>
+      <button type="button" id="keys-reset">Delete All Keys…</button>
+    </div>
+    <form id="keys-form" autocomplete="off">
+      <label>Name<input name="name" required maxlength="128" placeholder="NPM_TOKEN" spellcheck="false" autocapitalize="off"></label>
+      <label>Value<input name="value" type="password" required autocomplete="off"></label>
+      <div class="keys-form-actions"><button type="button" id="keys-cancel" hidden>Cancel</button><button type="submit" id="keys-submit">Add Key</button></div>
+    </form>
+    <p id="keys-message" role="status"></p>
+    <p id="keys-error" role="alert"></p>
+    <div class="dialog-actions"><button type="button" id="keys-done">Done</button></div>
+  </dialog>
   <dialog id="shortcuts" aria-labelledby="shortcuts-title">
     <form method="dialog">
       <h1 id="shortcuts-title">Keyboard Shortcuts</h1>

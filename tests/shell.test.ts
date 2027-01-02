@@ -147,3 +147,11 @@ test('decodes remote directory reports for display and rejects malformed paths',
     assert.equal(remoteDirectory(value), undefined);
   }
 });
+
+test('adds stored keys over inherited values but never over the terminal environment', () => {
+  const launch = buildShellLaunch({ ...defaultPreferences(), shell: '/bin/zsh', cwd: '/private/tmp' }, { cols: 90, rows: 30 },
+    { NPM_TOKEN: 'inherited', HELLO: 'world' }, undefined, { NPM_TOKEN: 'stored', TERM: 'dumb' });
+  assert.equal(launch.options.env.NPM_TOKEN, 'stored');
+  assert.equal(launch.options.env.HELLO, 'world');
+  assert.equal(launch.options.env.TERM, 'xterm-256color');
+});

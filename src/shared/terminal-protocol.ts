@@ -41,10 +41,12 @@ export interface Preferences {
   sidebarWidth?: number;
   bounds?: WindowBounds;
 }
+/** Names of the stored keys. Values stay in the main process; `error` is set while they cannot be unlocked. */
+export interface KeyList { names: string[]; error?: string }
 export interface RestoredTab { name?: string; cwd?: string; resume?: AgentResume }
 /** Tabs for one window after an update restart, in sidebar order. */
 export interface RestoredTabs { tabs: RestoredTab[]; active: number }
-export type MenuAction = 'new-space' | 'next-space' | 'previous-space' | `select-space-${number}` | 'new-tab' | 'close-tab' | 'find' | 'settings' | 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'clear' | 'next-tab' | 'previous-tab' | 'toggle-sidebar' | 'next-agent' | 'previous-agent' | 'shortcuts'
+export type MenuAction = 'new-space' | 'next-space' | 'previous-space' | `select-space-${number}` | 'new-tab' | 'close-tab' | 'find' | 'settings' | 'keys' | 'zoom-in' | 'zoom-out' | 'zoom-reset' | 'clear' | 'next-tab' | 'previous-tab' | 'toggle-sidebar' | 'next-agent' | 'previous-agent' | 'shortcuts'
   | 'select-tab-1' | 'select-tab-2' | 'select-tab-3' | 'select-tab-4' | 'select-tab-5' | 'select-tab-6' | 'select-tab-7' | 'select-tab-8' | 'select-tab-9';
 export interface TerminalAPI {
   getWindowActivity(): Promise<boolean>;
@@ -65,6 +67,16 @@ export interface TerminalAPI {
   onAction(listener: (action: MenuAction) => void): () => void;
   getPreferences(): Promise<Preferences>;
   savePreferences(value: Partial<Preferences>): Promise<Preferences>;
+  listKeys(): Promise<KeyList>;
+  addKey(name: string, value: string): Promise<KeyList>;
+  replaceKey(name: string, value: string): Promise<KeyList>;
+  /** Asks for confirmation first; the list is unchanged if the user cancels. */
+  deleteKey(name: string): Promise<KeyList>;
+  /** Copies the value from the main process, so it never reaches the page. */
+  copyKey(name: string): Promise<void>;
+  retryKeys(): Promise<KeyList>;
+  /** Asks for confirmation, then discards stored keys that cannot be unlocked. */
+  resetKeys(): Promise<KeyList>;
   openLink(url: string): Promise<void>;
   /** Opens a file in its default app. */
   openFile(id: string, path: string): Promise<void>;
