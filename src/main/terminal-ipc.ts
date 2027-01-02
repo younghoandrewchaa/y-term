@@ -76,13 +76,13 @@ export function registerTerminalIpc(manager: SessionManager, preferences: Prefer
   });
   ipcMain.handle('keys:delete', async (event, name) => {
     owner(event);
-    const list = await keys.list();
-    if (!list.names.includes(name)) return list;
-    const { response } = await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender)!, {
-      type: 'warning', buttons: ['Cancel', 'Delete'], defaultId: 0, cancelId: 0,
-      message: `Delete ${name}?`, detail: 'The stored value cannot be recovered. Tabs that are already open keep it until they close.',
+    return keys.remove(name, async () => {
+      const { response } = await dialog.showMessageBox(BrowserWindow.fromWebContents(event.sender)!, {
+        type: 'warning', buttons: ['Cancel', 'Delete'], defaultId: 0, cancelId: 0,
+        message: `Delete ${name}?`, detail: 'The stored value cannot be recovered. Tabs that are already open keep it until they close.',
+      });
+      return response === 1;
     });
-    return response === 1 ? keys.remove(name) : list;
   });
   ipcMain.handle('keys:reset', async event => {
     owner(event);

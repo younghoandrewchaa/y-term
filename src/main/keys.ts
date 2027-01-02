@@ -9,7 +9,16 @@ export interface Cipher {
   decrypt(data: Buffer): Promise<string>;
 }
 
-// Every key reaches every shell, so these limits keep the total below macOS's 1 MB launch limit.
+// Leave 384 KiB of the macOS launch budget for inherited variables and arguments.
+const MAX_ENV_BYTES = 640 * 1024;
+type Entries = Map<string, { value: string }>;
+
+function checkSize(keys: Entries): void {
+  let bytes = 0;
+  for (const [name, { value }] of keys) bytes += Buffer.byteLength(name) + Buffer.byteLength(value) + 2; // = and NUL
+  if (bytes > MAX_ENV_BYTES) throw new Error('Stored keys exceed 640 KiB. Shorten a value or remove a key.');
+}
+
 const MAX_KEYS = 64;
 const MAX_VALUE = 8192;
 // Setting these could stop the shell from starting or break Y-Term's own integration.
@@ -39,7 +48,7 @@ export class KeyStore {
   private directory: string;
   private path: string;
   private cipher: Cipher;
-  private keys = new Map<string, string>();
+  private keys: Entries = new Map();
   private error?: string;
   // Loads and changes run one at a time, so overlapping edits cannot lose a key.
   private queue: Promise<unknown>;
@@ -54,24 +63,30 @@ export class KeyStore {
   /** Waits for the stored keys to load. Never rejects: a locked store reports `error`. */
   list(): Promise<KeyList> { return this.run(() => this.summary()); }
   /** The loaded keys; empty while the store is locked. */
-  environment(): Record<string, string> { return Object.fromEntries(this.keys); }
+  environment(): Record<string, string> { return Object.fromEntries([...this.keys].map(([name, entry]) => [name, entry.value])); }
 
   value(name: unknown): Promise<string> {
-    return this.run(() => { this.requireKey(name); return this.keys.get(name as string)!; });
+    return this.run(() => { this.requireKey(name); return this.keys.get(name as string)!.value; });
   }
   add(name: unknown, value: unknown): Promise<KeyList> {
     return this.change(next => {
       const key = validName(name);
       if (next.has(key)) throw new Error(`${key} is already stored. Use Replace to change it.`);
       if (next.size >= MAX_KEYS) throw new Error(`Delete a key before adding another (maximum ${MAX_KEYS}).`);
-      next.set(key, validValue(value));
+      next.set(key, { value: validValue(value) });
     });
   }
   replace(name: unknown, value: unknown): Promise<KeyList> {
-    return this.change(next => { this.requireKey(name); next.set(name as string, validValue(value)); });
+    return this.change(next => { this.requireKey(name); next.set(name as string, { value: validValue(value) }); });
   }
-  remove(name: unknown): Promise<KeyList> {
-    return this.change(next => { this.requireKey(name); next.delete(name as string); });
+  async remove(name: unknown, confirm: () => Promise<boolean>): Promise<KeyList> {
+    const entry = await this.run(() => { this.requireKey(name); return this.keys.get(name as string)!; });
+    // Keep the queue free during confirmation. Replacements always create a new entry.
+    if (!await confirm()) return this.list();
+    return this.change(next => {
+      if (next.get(name as string) !== entry) throw new Error('This key changed. Review it and try deleting again.');
+      next.delete(name as string);
+    });
   }
   retry(): Promise<KeyList> {
     return this.run(async () => { if (this.error) await this.load(); return this.summary(); });
@@ -108,25 +123,28 @@ export class KeyStore {
         throw error;
       }
       const entries: [string, string][] = JSON.parse(await this.cipher.decrypt(data));
-      this.keys = new Map(entries.map(([name, value]) => [validName(name), validValue(value)]));
+      const loaded: Entries = new Map(entries.map(([name, value]) => [validName(name), { value: validValue(value) }]));
+      checkSize(loaded);
+      this.keys = loaded;
     } catch { this.error = LOCKED; } // The cause can quote decrypted text, so drop it.
   }
-  private change(edit: (next: Map<string, string>) => void): Promise<KeyList> {
+  private change(edit: (next: Entries) => void): Promise<KeyList> {
     return this.run(async () => {
       if (this.error) throw new Error(this.error);
       const next = new Map(this.keys);
       edit(next);
+      checkSize(next);
       if (next.size) await this.write(next);
       else rmSync(this.path, { force: true });
       this.keys = next;
       return this.summary();
     });
   }
-  private async write(keys: Map<string, string>): Promise<void> {
+  private async write(keys: Entries): Promise<void> {
     let data: Buffer;
     try {
       if (!await this.cipher.available()) throw new Error();
-      data = await this.cipher.encrypt(JSON.stringify([...keys]));
+      data = await this.cipher.encrypt(JSON.stringify([...keys].map(([name, entry]) => [name, entry.value])));
     } catch { throw new Error('The macOS Keychain is unavailable, so nothing was saved.'); }
     mkdirSync(this.directory, { recursive: true });
     const temporary = `${this.path}.${process.pid}.tmp`;

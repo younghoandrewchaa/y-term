@@ -50,7 +50,7 @@ test('replaces and deletes keys, removing the file with the last one', () => wit
   await store.replace('TOKEN', 'new');
   assert.equal(await store.value('TOKEN'), 'new');
   await assert.rejects(store.replace('MISSING', 'x'), /no longer/);
-  await store.remove('TOKEN');
+  await store.remove('TOKEN', async () => true);
   assert.deepEqual(store.environment(), {});
   assert.equal(existsSync(join(directory, 'keys.enc')), false);
 }));
@@ -91,7 +91,7 @@ test('keeps an unreadable file and blocks edits until retry or reset', () => wit
   assert.match((await store.list()).error!, /unlock/);
   assert.deepEqual(store.environment(), {});
   await assert.rejects(store.add('OTHER', 'y'), /unlock/);
-  await assert.rejects(store.remove('KEY'), /unlock/);
+  await assert.rejects(store.remove('KEY', async () => true), /unlock/);
   assert.deepEqual(readFileSync(path), saved);
   state.denied = false;
   assert.deepEqual(await store.retry(), { names: ['KEY'] });
@@ -104,4 +104,25 @@ test('keeps an unreadable file and blocks edits until retry or reset', () => wit
   assert.deepEqual(await damaged.reset(), { names: [] });
   await damaged.add('NEW', 'z');
   assert.deepEqual(damaged.environment(), { NEW: 'z' });
+}));
+
+test('deletion cannot discard a replacement made during confirmation', () => withStore(async (_directory, _fake, open) => {
+  const store = open();
+  await store.add('TOKEN', 'old');
+  await assert.rejects(store.remove('TOKEN', async () => {
+    await store.replace('TOKEN', 'new');
+    return true;
+  }), /changed/);
+  assert.equal(await open().value('TOKEN'), 'new');
+}));
+
+test('counts UTF-8 environment bytes before saving adds and replacements', () => withStore(async (_directory, _fake, open) => {
+  const store = open();
+  const large = '한'.repeat(8192);
+  for (let i = 0; i < 26; i++) await store.add('KEY_' + i, large);
+  await store.add('TOKEN', 'small');
+  await assert.rejects(store.add('EXTRA', large), /640 KiB/);
+  await assert.rejects(store.replace('TOKEN', large), /640 KiB/);
+  assert.equal(store.environment().TOKEN, 'small');
+  assert.equal(await open().value('TOKEN'), 'small');
 }));
